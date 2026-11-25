@@ -61,7 +61,11 @@ WEIGHTS = {"minkowski": 1e-4, "spectral": 5e-4, "ssim": 1.6e-4, "wetarea": 2e-2,
            "opticalflow": 4e-5,
            # Baselines v2 (G2): nominal, never trained at; the Adam share is linear in lambda and the
            # parity rule rescales it (scripts/hpc/node40_v2_audits.sh).
-           "wmse": 1.0, "quantile": 1.0, "fss": 1.0}
+           "wmse": 1.0, "quantile": 1.0, "fss": 1.0,
+           # η (G2, DECISIONS §51): nominal as above. Its term is not a function of the batch: the tail set is
+           # refreshed once from the audited checkpoint and each batch draws ETA_TAIL_BATCH inputs from it, as in
+           # training (src/trainers/unet_analytical.py).
+           "eta": 1.0}
 RUNS = {
     "vanilla": ("UNet_Ana_20260623_144958", None),
     "minkowski": ("UNet_Ana_20260731_100128", "minkowski"),
@@ -134,6 +138,11 @@ def jackknife(fn, K):
 def gradient_pass(tag, which, cfg, args, losses, loader, mv, dev):
     model, opt_state, epoch = load_model(tag, dev, args.seed, which)
     model.train()
+    decode = lambda y: to_phys(y, mv)  # noqa: E731
+    for n, fn in losses.items():
+        if getattr(fn, "needs_tail_set", False):
+            fn.fn.refresh(model, decode, dev)
+            print(f"  [{tag}] {n} tail set: {fn.fn.last}", flush=True)
     P = adam_preconditioner(model, opt_state) if args.adam else None
     terms = ["mse"] + list(losses)
     D = sum(p.numel() for p in model.parameters())
@@ -159,8 +168,11 @@ def gradient_pass(tag, which, cfg, args, losses, loader, mv, dev):
         grads["mse"] = flat_grad(model)
         values["mse"].append(lm.item())
         for n, fn in losses.items():
-            la = fn(pred[:, 0:1], Y[:, 0:1], pp, tp, gamma_target=G, reference_phys=rp,
-                    anneal_factor=args.anneal)
+            if getattr(fn, "needs_tail_set", False):
+                la = fn.fn.loss(model, decode)
+            else:
+                la = fn(pred[:, 0:1], Y[:, 0:1], pp, tp, gamma_target=G, reference_phys=rp,
+                        anneal_factor=args.anneal)
             model.zero_grad()
             la.backward(retain_graph=True)
             grads[n] = flat_grad(model)

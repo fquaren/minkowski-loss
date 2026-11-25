@@ -1,0 +1,30 @@
+{
+ "target_adam_share": 5.299870043184358,
+ "rule": "v2 rule: Adam share of Minkowski at 6.0e-5, at vanilla_v4 (best), cut-arm config (as the v2 audits used the truncated grid for both arms); one weight for both arms",
+ "weights": {
+  "eta": 1.9e-06
+ },
+ "per_audit": {
+  "cut_vanilla_v4": {
+   "adam_share": 2786655.725623728,
+   "lambda_used": 1.0,
+   "w": 1.9018747075396642e-06,
+   "parity_lambda": 9.900593400040219e-07,
+   "cos_noise_corrected": 0.1961662348408216
+  },
+  "full_vanilla_v4": {
+   "adam_share": 2608289.5263991184,
+   "lambda_used": 1.0,
+   "w": 2.031933184388893e-06,
+   "parity_lambda": 9.545301354631272e-07,
+   "cos_noise_corrected": 0.1396609552852483
+  },
+  "cut_init": {
+   "adam_share": 1946241.9116998797,
+   "lambda_used": 1.0,
+   "w": 2.7231301573170646e-06,
+   "parity_lambda": 8.860426722725892e-07,
+   "cos_noise_corrected": 0.7253779547137761
+  }
+ }
+}

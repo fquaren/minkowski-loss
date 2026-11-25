@@ -1155,13 +1155,25 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
       pre-training). Keys: ETA_POOL_METADATA_FILE (full list in both arms; the cut arm's removed hours enter as
       unlabelled inputs), ETA_REFERENCE gpd|empirical, ETA_TRUNCATE_AT (cut arm 50.1), ETA_GPD_Q0 0.95, ETA_TAU 0.975,
       ETA_POOL_SIZE 65536, ETA_REFRESH_STEPS 1000, ETA_TAIL_BATCH 32, ETA_POOL_WORKERS 2. No default weight: set
-      STRUCTURAL_LOSS_WEIGHTS[eta] from a parity audit. Tests `tests/test_eta_loss.py` (11, fail before / pass after;
+      STRUCTURAL_LOSS_WEIGHTS[eta] from a parity audit (1.9e-6, below). Tests `tests/test_eta_loss.py` (11, fail before / pass after;
       the 4 `test_losses.py` Minkowski failures are on HEAD too).
       Smoke (node40 GPU 0, cut arm from `r4_mse_cut_s42`, 0.05% data, subpool 2048, refresh 5, w 1e-4;
       `logs/eta_smoke/`, `logs/node40/eta_smoke_20261125_122959.log`): startup and refresh lines as intended, finite
       loss, the term is active (tail-set predicted maxima 17.5 -> 56 mm in 5 steps against targets ~143 mm).
       **Cost:** a 2,048-input refresh took ~30-40 s (2 workers, spawn); 65,536 every 1,000 steps would add hours per
       epoch. Size pool / refresh before the real runs.
+      **Parity weight: eta 1.9e-6 (both arms), done 2026-11-25** (`logs/eta_audit/weights.json`). v2 rule: Adam share
+      of Minkowski at 6.0e-5 (5.30) at `vanilla_v4` (best), 512 x 128 batches, cut-arm config (xi cap 0.2, subpool
+      16,384, tail batch 32; `logs/eta_audit/audit_eta_cut.yaml`). `tools/gradient_audit.py` now refreshes the tail set
+      once per checkpoint and draws a tail batch per audit batch, as training does. Adam share at lambda 1 / implied
+      weight / noise-corrected cos with MSE: cut @ vanilla_v4 2.79e6 / 1.90e-6 / +0.20; full arm (untruncated nu0,
+      full list) @ vanilla_v4 2.61e6 / 2.03e-6 / +0.14; cut @ the eta init checkpoint (`UNet_Ana_20261105_142458`
+      latest) 1.95e6 / 2.72e-6 / +0.73 (Adam state differs; 1.4x the rule's value). Jackknife rel. SE of lambda* 2-3%.
+      **The weight does not depend on the cap.** The term is an L1, so each sample's gradient is sign(pred - target),
+      and at these checkpoints every tail input is below its target (tail-set mean predicted max 15.6 mm against
+      targets averaging 50.2 cut / 55.8 full; w1_tail = target - pred to 0.01 mm). The 0.1 / 0.3 rows and the full arm
+      therefore get the same push at the start, and the effective weight falls only once predicted maxima reach their
+      targets. The smoke's w 1e-4 was 50x parity.
       **Decision needed (researcher): the honest cut-arm nu0 is badly too heavy.** Quantiles at q = 0.975 / 0.99 /
       0.999 / 0.9999 (mm): empirical full list 34.0 / 51.8 / 114.1 / 189.1; untruncated GPD on the full list (q0 0.95,
       xi 0.23) 34.1 / 51.2 / 114.4 / 221.7, so the method is sound where the data reach; GPD right-truncated at 50.1 on
