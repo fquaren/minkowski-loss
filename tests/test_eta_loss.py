@@ -159,3 +159,18 @@ def test_tail_set_refresh_and_loss():
     assert 600 <= float(loss) <= 620                            # mean |v - 1000| over v in 380..399
     loss.backward()
     assert model.w.grad is not None and float(model.w.grad) < 0  # raising the maxima lowers the loss
+
+
+def test_tail_set_refresh_reports_staleness():
+    pool = _Pool()
+    ref = _Law(lambda q: np.full_like(q, 1000.0))
+    ts = TailSet(pool, ref, tau=0.95, pool_size=len(pool), tail_batch=8, num_workers=0, seed=0)
+    model = _Copy()
+    ts.refresh(model, decode=lambda y: y, device="cpu")
+    assert "stale_shift" not in ts.last and ts.last["seconds"] >= 0
+    ts.refresh(model, decode=lambda y: y, device="cpu")         # unchanged model: nothing moved
+    assert ts.last["stale_shift"] == 0 and ts.last["stale_still_tail"] == 1
+    with torch.no_grad():
+        model.w.fill_(2.0)                                       # every maximum doubles: shift = mean(380..399)
+    ts.refresh(model, decode=lambda y: y, device="cpu")
+    assert ts.last["stale_shift"] == pytest.approx(389.5) and ts.last["stale_still_tail"] == 1

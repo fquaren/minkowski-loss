@@ -24,6 +24,7 @@ files, never from the store's (unpacked) `max_rate` array.
 from __future__ import annotations
 
 import json
+import time
 import os
 
 import numpy as np
@@ -151,9 +152,14 @@ class TailSet(nn.Module):
 
     @torch.no_grad()
     def refresh(self, model, decode, device, amp=False):
+        t0 = time.time()
         was_training = model.training
         model.eval()
         dev = torch.device(device)
+        prev = None
+        if self.x is not None:   # staleness of the outgoing set: its maxima now vs when it was selected
+            prev = torch.cat([decode(model(self.x[i:i + self.batch_size])[:, 0:1].float()).amax(dim=(1, 2, 3))
+                              for i in range(0, len(self.x), self.batch_size)]).cpu()
         n = min(self.pool_size, len(self.pool))
         sub = self.rng.choice(len(self.pool), n, replace=False)
         maxima = []
@@ -169,6 +175,12 @@ class TailSet(nn.Module):
         self.last = {"n_pool": n, "n_tail": len(chosen), "pred_max_tail": float(m[idx].mean()),
                      "target_tail": float(self.target.mean()), "w1_tail": float((m[idx].double()
                      - torch.as_tensor(self.ref.quantile(q.numpy()))).abs().mean())}
+        if prev is not None:
+            # still_tail: share of the outgoing set above the new tau cutoff (a fresh subpool of the same population)
+            self.last.update(stale_shift=float((prev - self.sel_max).mean()),
+                             stale_still_tail=float((prev >= m[idx].min()).float().mean()))
+        self.sel_max = m[idx]
+        self.last["seconds"] = round(time.time() - t0, 1)
         model.train(was_training)
 
     def loss(self, model, decode):
@@ -208,10 +220,10 @@ def build_eta(config, device):
     pool = DeterministicSRDataset(config["PREPROCESSED_DATA_DIR"], pool_file,
                                   (float(d["dem_mean"]), float(d["dem_std"])), load_scaler_val(config),
                                   split="train", topology_mode=config.get("TOPOLOGY_MODE", "euler"))
-    ts = TailSet(pool, ref, tau, pool_size=int(config.get("ETA_POOL_SIZE", 65536)),
+    ts = TailSet(pool, ref, tau, pool_size=int(config.get("ETA_POOL_SIZE", 16384)),
                  tail_batch=int(config.get("ETA_TAIL_BATCH", 32)),
                  num_workers=int(config.get("ETA_POOL_WORKERS", 2)), seed=int(config.get("SEED", 0)))
-    ts.refresh_steps = int(config.get("ETA_REFRESH_STEPS", 1000))
+    ts.refresh_steps = int(config.get("ETA_REFRESH_STEPS", 500))
     desc = (f"[nu0 {ref.desc}, tau {tau:g}, pool {os.path.basename(pool_file)} ({len(pool)} rows, subpool "
             f"{ts.pool_size}), refresh every {ts.refresh_steps} steps, tail batch {ts.tail_batch}]")
     return ts, desc

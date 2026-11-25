@@ -1154,7 +1154,7 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
       val geom = tilted W1 of the validation maxima against nu0) and `INIT_CHECKPOINT` (weights only, their ERM
       pre-training). Keys: ETA_POOL_METADATA_FILE (full list in both arms; the cut arm's removed hours enter as
       unlabelled inputs), ETA_REFERENCE gpd|empirical, ETA_TRUNCATE_AT (cut arm 50.1), ETA_GPD_Q0 0.95, ETA_TAU 0.975,
-      ETA_POOL_SIZE 65536, ETA_REFRESH_STEPS 1000, ETA_TAIL_BATCH 32, ETA_POOL_WORKERS 2. No default weight: set
+      ETA_POOL_SIZE 16384, ETA_REFRESH_STEPS 500 (sized below), ETA_TAIL_BATCH 32, ETA_POOL_WORKERS 2. No default weight: set
       STRUCTURAL_LOSS_WEIGHTS[eta] from a parity audit (1.9e-6, below). Tests `tests/test_eta_loss.py` (11, fail before / pass after;
       the 4 `test_losses.py` Minkowski failures are on HEAD too).
       Smoke (node40 GPU 0, cut arm from `r4_mse_cut_s42`, 0.05% data, subpool 2048, refresh 5, w 1e-4;
@@ -1174,6 +1174,25 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
       targets averaging 50.2 cut / 55.8 full; w1_tail = target - pred to 0.01 mm). The 0.1 / 0.3 rows and the full arm
       therefore get the same push at the start, and the effective weight falls only once predicted maxima reach their
       targets. The smoke's w 1e-4 was 50x parity.
+      **Pool and refresh: subpool 16,384, refresh every 500 steps (new defaults), sized 2026-11-25.** Two 1-epoch
+      runs, cut arm (cap 0.2), w 1.9e-6, from the eta init checkpoint, 20% data (2,009 steps), node40 V100
+      (`logs/eta_pool/`, `logs/node40/eta_pool{16384,65536}_20261125_19*.log`). The refresh line now logs `seconds`,
+      `stale_shift` (mean change in the outgoing tail set's predicted maxima since selection) and `stale_still_tail`
+      (share of the outgoing set above the new tau cutoff; test in `tests/test_eta_loss.py`, 14/14).
+      - Cost: refresh 53.5 s at 16,384 and 138 s at 65,536 (~25 s fixed + ~1.7 ms per input; the full 1.3M list
+        would be ~38 min). Training steps ~0.53 s, so a full-list epoch (~10,000 steps) is ~90 min of steps: refresh
+        every 500 at 16,384 adds ~18 min (+20%), every 250 adds +40%, 65,536 every 1,000 adds +26%.
+      - Staleness: at 16,384 / 250 steps, 98.5-99.8% of the outgoing set is still in the tail; at 65,536 / 500,
+        95.5-96.5%. The maxima move fast only at the start (stale_shift 23 mm over the first 250 steps, 34 mm over
+        the first 500), then 0.1-3 mm per interval. Ranking stays valid, so refresh mostly matters in the first
+        ~1,000 steps.
+      - The term acts fast at parity: tail-set predicted maxima 15 -> 44-49 mm against mean targets ~50 mm within
+        ~750-1,500 steps, and they oscillate (38-49 mm) after that. val_mse unchanged (0.0002). Validation tilted W1
+        after the epoch: 1.42 (16,384 / 250) vs 3.65 (65,536 / 500); one seed, not attributed.
+      - Why 16,384: the paper's pool is the whole auxiliary set, 9,044 inputs (226 tail samples); 16,384 is the
+        same order (410 tail inputs, deepest level 1 - 0.5/N = 0.99997). A random subpool draws from the population,
+        so the levels it assigns are unbiased; a larger pool lowers their noise and reaches deeper into the
+        extrapolated nu0, at linear cost. 500 steps is unmeasured at 16,384 (measured at 65,536: >= 95.5%).
       **Decision needed (researcher): the honest cut-arm nu0 is badly too heavy.** Quantiles at q = 0.975 / 0.99 /
       0.999 / 0.9999 (mm): empirical full list 34.0 / 51.8 / 114.1 / 189.1; untruncated GPD on the full list (q0 0.95,
       xi 0.23) 34.1 / 51.2 / 114.4 / 221.7, so the method is sound where the data reach; GPD right-truncated at 50.1 on
