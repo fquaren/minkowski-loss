@@ -186,7 +186,7 @@ R4 runs in `.claude/worktrees/fm-r4/runs/`. Every R4 / G2 run evaluates `unet_la
 | FM R4 area-only s42, w 41 (parity), full / cut | `FMr4_area_full_s42_20261115_015111` / `FMr4_area_cut_s42_20261121_093600` | full / cut | **guard ABORT after epoch 1** (peak ratio 1.204 > 1.150 / 1.401 > 1.164); 1-epoch models, evaluated by the queue as if complete: **do not use** (E3) |
 | FM R4 area-only bracket, w 14 / 4.1, full | `FMr4_area_full_s42_w14_20261121_131703` / `FMr4_area_full_s42_w4.1_20261121_160647` | full | **guard ABORT at both weights** (peak ratio 1.200 after epoch 1 / 1.217 after epoch 2); cut arm not run (bracket rule); no usable FM area-only row (E3) |
 | FM R4 cut s42: control / Minkowski | `FMr4_ctl_cut_s42_20261120_090336` / `FMr4_mink_cut_s42_20261120_211914` | cut | 10 epochs, evaluated (the `ctl_cut_s42_20261119_115729` dir is a partial run killed by the node32 reboot) |
-| FM R4 seeds 43/44, control and Minkowski, both arms | `FMr4_{ctl,mink}_{full,cut}_s4{3,4}_*` | | `ctl_full_s43` (`_20261121_115342`), `mink_full_s43` (`_20261122_062206`), `ctl_cut_s43` (`_20261122_184051`) done and evaluated on valext/valsub; `mink_cut_s43` running from 2026-11-23 06:54, then the 4 seed-44 runs (~12 h each, ~11-25/26) |
+| FM R4 seeds 43/44, control and Minkowski, both arms | `FMr4_{ctl,mink}_{full,cut}_s4{3,4}_*` | | `ctl_full_s43` (`_20261121_115342`), `mink_full_s43` (`_20261122_062206`), `ctl_cut_s43` (`_20261122_184051`) done and evaluated on valext/valsub; `mink_cut_s43` done; s44: `ctl_full`/`mink_full` are **1-epoch guard aborts, invalid** (G3, 2026-11-25), `ctl_cut_s44` done, `mink_cut_s44` dropped |
 
 ### Retired and deprioritised
 
@@ -1139,6 +1139,16 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
       marginal = target marginal (tests); then the rows against MSE.
       *Done 2026-11-21: `r4_mse_qm_{full,cut}_s42` evaluated on val, valext and valsub (val rows in §3b).*
 
+- [ ] **η-learning baseline (added 2026-11-25; Chang & Sapsis 2026, DECISIONS §51).** U-Net, MSE + lambda * tail-W1 on
+      the patch maximum against a reference law nu0, both arms, seed 42: W1 in quantile space, levels drawn from
+      [tau, 1] with tau ~0.975, as in their Methods (eq. 15). Two reference laws:
+      (a) a GEV fitted to the below-cut training patch maxima, the honest version in the cut arm;
+      (b) the full-data law of training patch maxima, their "ideal nu0" (oracle; leaks the extremes into the cut arm,
+          reported as such).
+      lambda by gradient-norm parity like the other rivals (their own rule is the same norm balance). Code: a loss
+      in `src/losses/` with a known-answer test in `tests/` (W1 of two known laws). ~46 h per run on node40.
+      -> verify: startup lines (loss, lambda, nu0 source, tau), activity vs MSE, patch-max PDF against nu0.
+
 **G3. FM rows (node32 GPU 1; after the cut FM base)**
 - [ ] Both arms: pixel energy, weighted pixel energy, fss, windowed spectral (+ the existing control, Minkowski
       energy_qm, area-only). Full arm needs the new rows; cut arm runs the revised list. Weights by parity with
@@ -1215,6 +1225,27 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
       other tail-producing losses keep ~20% at 50.1. The perimeter residual is mostly a mass error (low power).
 - [ ] FM + QM (eval only), both arms.
 - [ ] Seeds 43/44 for control and Minkowski (from E3 step 5) stay; add seeds for any rival within the seed spread.
+- [ ] **FM s44 full arm: both runs are 1-epoch models (found 2026-11-25).** `ctl_full_s44` and `mink_full_s44` were
+      stopped by the anisotropy guard after epoch 1 (1.658 / 1.595 > 1.523), but `run_fm_r4_queue.sh` has no ABORT
+      check, so it marked them done and evaluated them (as with the area-only rows, E3). The control has w_reward = 0
+      and tripped too, so this is the guard, not reward hacking. Cause (from the code): the baseline is one noise draw
+      of the clean model on the first 8 val batches (`src/trainers/reward_finetune.py:627`), the patches are fixed
+      (no shuffle), so only the seed's noise moves it: 1.172 for s44 against 1.601 (s43) and 1.663 (s42), and the
+      bound is 1.3x that. *Done 2026-11-25:* s44 removed from both FM rows of `scripts/analysis/main_table.py` (the
+      published table never had it: s44 cut was not evaluated yet); lines marked `INVALID_...` in
+      `fm-r4/logs/fm_r4/done.txt`; `INVALID.txt` in `fm_{ctl,mink}_s44_full` of `v4adv_val{ext,sub}_tab`.
+      To do:
+      - [x] Make the guard bound independent of the seed's noise draw. *Done 2026-11-25 (researcher: more
+            baseline batches):* `REWARD_GUARD_BATCHES: 100` in `config_v4_adv_fm_energy_qm.yaml` (radar-day-exclusion,
+            the base `mkcfg` copies for the trunc and G3 queues, so every fine-tune from the next one on; and main).
+            Check (`fm-r4/logs/guard_noise/`, clean full FM, first N val batches, one draw per seed): the script
+            reproduces the logged baselines exactly at N = 8 (s42 1.663, s43 1.601, s44 1.172); at N = 100 seeds 42-47
+            give 1.423 / 1.460 / 1.478 / 1.461 / 1.485 / 1.356 (at N = 8: 1.17-1.66), so the bound is 1.76-1.93. The two s44 aborts (1.658 / 1.595
+            at epoch 1) would have passed. The per-epoch check still uses 20 batches (`REWARD_VAL_BATCHES`); its own
+            draw noise (1.1-1.66 on near-clean models) stays below the new bound.
+      - [ ] Retrain FM control s44 full (Minkowski s44 is now `minktr` only, since `mink_cut_s44` is DROPPED), or
+            drop s44 from FM control; then evaluate `ctl_cut_s44` and rebuild the main table.
+      - [ ] Any FM queue must refuse to evaluate a guard-aborted run (the trunc and G3 queues already do).
 
 **G4. Scorecard v2**
 - [ ] Rows: MSE, MSE + QM, wmse, quantile, area-only, windowed spectral, fss, Minkowski | FM clean, FM + QM,
@@ -1249,6 +1280,12 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
       - *FM cut vs full:* on the panels the cut-list FM models peak near 50 mm/h (patch 354: 43-51 vs 100-125 for
         full). On valext FM + Minkowski cut keeps exc. ratio 0.297 against 0.132 for the cut control and 0.162 for
         clean cut, with FSS 0.476 vs 0.322 / 0.341; false alarms 3.5% vs 0.5% / 0.8%. One seed; s43/s44 running.
+
+- [ ] **Two statistics no loss enforces (added 2026-11-25; Chang & Sapsis SI §6.3, eqs. 12-13).** Per patch:
+      conditional mean m(t) = mean of the pixels >= t, and magnitude-weighted coverage c(t) = sum of the pixels >= t
+      over the sum of all pixels. Their distributions (pred vs target) at thresholds above the cut for every table
+      row and both arms, from the stored eval arrays (no re-eval if the arrays hold the fields; else add to
+      `eval_extremes.py`). -> verify: known answer (prediction = target gives identical distributions).
 
 **G5. Contingency: an FGN-style CRPS-trained generator (only if time remains or a reviewer asks)**
 - [ ] Noise-conditioned residual U-Net on the same backbone, trained with the fair ensemble CRPS per pixel (M = 2-4
@@ -1369,6 +1406,9 @@ is signed off by a passing report; its path goes in DECISIONS / EXPERIMENTS when
       `scripts/validate/`), the gradient / Adam-share audit (`tools/gradient_audit.py`, `notes/gradient_audit.pdf`),
       the activity check (ΔMAE >= +1% vs vanilla), the reward-drop test for the FM coupling
       (`scripts/evaluate/diagnose_coupling.py`, DECISIONS §4), and the image check for gaming.
+- [ ] **Rewrite the abstract and contributions for the framing of DECISIONS §51 (2026-11-25).** Lead with the loss
+      comparison under withheld extremes; η-learning as the frame (Theorem 4, the area-term W1 identity in the theory
+      section); reward fine-tuning as the generative arm. Needs seeds 43/44 for area only and FSS first.
 - [ ] **Systematic literature search before claiming any contribution (2026-10-21, researcher).**
       Candidates so far, from a targeted web search only: transferring a validated loss weight
       across datasets by gradient share, and hacking-bounded weight selection for a structural loss

@@ -3568,3 +3568,37 @@ dominated by false or missed sets.
     one field and not in the other. The perimeter channel therefore measures mass more than shape, and this test has
     little power for the perimeter. A shape-only statistic (perimeter given area, on patches where both sets are
     non-empty) would be the sharper test; it is exploratory, not a revision of this one.
+
+## 51. Paper framing: a loss comparison under withheld extremes, framed by η-learning (2026-11-25)
+
+**Decision (researcher, on Claude's recommendation).** The paper leads with the loss comparison, uses η-learning
+(Chang & Sapsis 2026, doi:10.1038/s41467-026-76811-x; main text and SI read in full 2026-11-25) as the theoretical
+frame, and keeps reward fine-tuning as the generative arm.
+
+- **Lead: which losses let a downscaling model produce extremes beyond its training range.** The withheld-extremes
+  test (R4, §43) at matched gradient budgets gives a contrast with a mechanism:
+  - re-weighting losses lose their tail where the training data stop (wMSE ΔExc -91%; its H2 gain is 0% at 50.1 mm,
+    §50), because their weights are tied to the training exceedance frequencies;
+  - distribution- and structure-matching losses keep it (area only, Minkowski, FSS; §49).
+  Minkowski is one loss in the comparison, not the subject: the area channel does most of the work (§49, §50).
+- **Frame: η-learning.**
+  - Their Theorem 4 (data-consistent estimators have a W1 gap set by their error on the unseen extreme set) is the
+    formal version of the MSE result.
+  - The area term is a per-patch W1: A(u) = |D|(1 - F(u)), so the integral of |A_pred - A_targ| over u equals
+    |D| W1 between the pixel-intensity laws (derivable; checked numerically on synthetic fields, ratio 0.9991, the gap
+    being threshold discretisation). Our log1p / du/u / quantile-mass forms are reweighted, tail-tilted versions.
+  - Their stated open problems (vector observables; structural constraints for pointwise reliability) are what the
+    perimeter and Euler channels test; H2 (§50) is that test.
+  - Our test is stricter than their downscaling experiment: they used ERA5-Land 0.1° daily maxima, an LR input
+    subsampled (not averaged), 0.5 years of training pairs, nu0 built from all 9,044 fields, and scores on all of them
+    including training days. Ours holds out by week, keeps the evaluation patches fixed across arms, and imposes no
+    tail above the cut.
+  - The contrast to state: η imposes a tail from a reference law; our losses are silent above the cut, so any tail
+    there is the network generalising.
+- **Secondary: DRaFT-style reward fine-tuning of a generative downscaler.** Applying an existing method is a weak
+  headline, and the result is mixed (in-distribution exceedance doubles, FAR doubles, and it degrades more than the
+  control without extremes, §47 table). Solid as the generative arm, with the gaming diagnostics.
+
+**Weak spot, before this can be the headline:** "distribution matching extrapolates" rests on one seed for area only
+and FSS. Seeds 43/44 for those rows (G2 rule: more seeds for a rival within the seed spread). The η-learning baseline
+(EXPERIMENTS G2) is the rival a referee who knows that paper will ask for.
