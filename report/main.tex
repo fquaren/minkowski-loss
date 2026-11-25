@@ -14,6 +14,13 @@
 %          \citeneeded{} = claim that needs a verified reference.
 % Citation status: see the header of references.bib. No reference was added
 % in this revision.
+%
+% 2026-11-25: reframed per DECISIONS §51. Lead: which losses keep their tail
+% beyond the training range (withheld-extremes test); frame: extreme-event-aware
+% learning (chang2026eta: Theorem 4, the area-term W1 identity, the open
+% vector-observable question); secondary: reward fine-tuning of the residual
+% flow-matching model. Minkowski is one loss in the comparison. chang2026eta was
+% read in full (main text and SI) on 2026-11-25.
 % =====================================================================
 \documentclass{article}
 \usepackage{arxiv}
@@ -36,9 +43,10 @@
 \newcommand{\todo}[1]{\textcolor{blue}{[TODO: #1]}}
 \newcommand{\citeneeded}[1]{\textcolor{red}{[CITE?: #1]}}
 
-\title{Structural losses for the super-resolution of extreme precipitation: what the Minkowski functionals add}
-% \needinput{Proposed title for the agreed framing (one of several losses that work; the area channel does most of the
-% work). The old title was "Minkowski image loss and extreme events".}
+\title{Which losses let a super-resolution model produce extremes beyond its training range? A withheld-extremes test
+on kilometre-scale radar precipitation}
+% \needinput{Proposed title for the DECISIONS §51 framing. Previous: "Structural losses for the super-resolution of
+% extreme precipitation: what the Minkowski functionals add"; before that "Minkowski image loss and extreme events".}
 
 \author{
  Filippo Quarenghi \\
@@ -71,22 +79,23 @@
 \needinput{The abstract is provisional: all numbers are on the validation set, the generative block has two of
 three seeds in the cut arm, and the competing generative losses are not yet evaluated. Rewrite once the test
 scores (F2) exist.}
-Pixelwise losses train super-resolution models toward the conditional mean, which removes the peaks of extreme
-precipitation. We test whether the Minkowski image loss \citep{quarenghi2026minkowski}, which compares the area,
-perimeter and euler characteristic of a field's excursion sets across intensity thresholds, improves the
-super-resolution of extreme hourly precipitation from EUMETNET OPERA radar ($25\,\mathrm{km}$ to $2\,\mathrm{km}$).
-We train a deterministic U-Net with the loss as an auxiliary term, and fine-tune a residual flow-matching model with
-the loss as a distributional reward. Each model is trained twice: on all data, and on data from which every patch
-exceeding $50.1\,\mathrm{mm}$ in one hour has been removed. The second arm scores how a model behaves on extremes
-larger than any it has seen. On the U-Net, the loss raises the predicted-to-observed exceedance ratio above
-$50.1\,\mathrm{mm}$ from $0.03$ to $0.14$ for $+5\,\%$ mean absolute error, and keeps this gain when the extremes are
-removed from training, where the mean-squared-error model loses half of its small exceedance mass. An area-only
-variant and a fractions-skill-score loss behave the same way. The area channel alone matches the observed survival
-function, so most of the gain is distributional: the perimeter and topology terms add little that the area term does
-not already provide. On the flow-matching model the reward doubles the exceedance ratio in distribution but loses more of
-its gain than the control when extremes are removed. We also report two ways the losses are gamed: the Minkowski
-U-Net adds a diagonal ripple with a period of about three pixels, and a windowed spectral loss injects a spike at the
-patch centre.
+Super-resolution models trained with pixelwise losses predict the conditional mean and lose the peaks of extreme
+precipitation. Extremes beyond the training range are harder still: a model that is accurate where data are abundant
+has a tail error, in transport distance, set by its error where data are absent \citep{chang2026eta}. We ask which
+training losses let a super-resolution model of hourly EUMETNET OPERA radar precipitation ($25\,\mathrm{km}$ to
+$2\,\mathrm{km}$) produce extremes larger than any it has seen. Every model is trained twice, on all data and on data
+from which every patch exceeding $50.1\,\mathrm{mm}$ in one hour has been removed, and both versions are scored on the
+same validation extremes. Losses that re-weight pixels by intensity lose their tail where the training data stop: the
+weighted mean squared error keeps $7\,\%$ of its exceedance mass when the extremes are removed. Losses that match the distribution or
+the structure of the field keep it: an area-only Minkowski loss and the full Minkowski loss degrade less than
+quantile mapping applied after training ($+37\,\%$ and $+22\,\%$ on the exceedance ratio), and a
+fractions-skill-score loss keeps its peaks better. The area term of the Minkowski loss is a reweighted
+$1$-Wasserstein distance between the predicted and observed intensity distributions of each patch, the regulariser
+of extreme-event-aware learning applied to each field against its own target, and it carries most of the gain; the
+perimeter and euler terms add a smaller advantage in the euler characteristic at an intensity no loss sees. As a
+generative arm, we fine-tune a residual flow-matching model with the Minkowski loss as a differentiable reward: the
+exceedance ratio doubles in distribution, as do false alarms, and the gain shrinks more than the control's when the
+extremes are removed. We also report two ways the losses are gamed and the diagnostics that detect them.
 \end{abstract}
 
 \keywords{statistical downscaling \and super-resolution \and extreme precipitation \and
@@ -101,6 +110,16 @@ trained with the mean squared error predicts the conditional mean, which spreads
 area at a lower intensity, so the peaks that define an extreme event are lost. The same loss also penalises a
 correct but displaced cell twice, once where it was predicted and once where it occurred.
 
+Extremes larger than any in the training data are harder still. \citet{chang2026eta} make this precise: for an
+estimator that is more accurate where data are abundant than where they are absent, the $1$-Wasserstein distance
+between the predicted and true laws of an observable is bounded from below by the estimator's error on the unseen
+extreme set (their Theorem~4). Their remedy, extreme-event-aware ($\eta$-) learning, adds to the training loss a
+$1$-Wasserstein penalty that matches the law of a scalar observable, such as the field maximum, to a reference law.
+Two questions are left open there. Matching a scalar law does not place the extremes or fix their structure, and the
+authors name richer, vector-valued observables and structural constraints as the way forward. And their downscaling
+test takes the reference law from the evaluation data. A loss can also be tested without a reference law: train it
+without the extremes and ask whether the tail it learned below the cut carries above it.
+
 The Minkowski image loss \citep{quarenghi2026minkowski} scores the geometry of a field instead of its pixel values.
 For each threshold $u$, it summarises the excursion set $\{x \ge u\}$ by its area $A$, perimeter $P$ and euler
 characteristic $\chi$, and compares the resulting curves over $u$ between prediction and target. The three
@@ -112,27 +131,40 @@ in up to $7.8\,\%$ of cases; it did not train super-resolution models for extrem
 functionals. A deterministic model trained with too large a weight games the loss: in our runs it adds grid-aligned
 filaments that raise the perimeter.
 
-We ask three questions about extremes, and treat the Minkowski loss as one candidate among several.
+We ask four questions, and treat the Minkowski loss as one candidate among several.
 \begin{enumerate}
-  \item Does the loss improve the extreme tail of a deterministic and of a generative super-resolution model,
-  relative to the same model trained without it, and at what cost in point accuracy?
-  \item How does it compare with other losses aimed at extremes: an intensity-weighted mean squared error, a
-  quantile loss, a fractions-skill-score loss, a spectral loss, and quantile mapping applied after training?
-  \item Does the gain hold for extremes larger than any seen in training? We test this by retraining every model
-  without the training patches above a threshold and scoring both versions on the same validation extremes
+  \item Which losses aimed at extremes keep their tail for extremes larger than any seen in training? We compare an
+  intensity-weighted mean squared error, a quantile loss, a fractions-skill-score loss, a spectral loss, the
+  Minkowski loss and its area channel alone, and quantile mapping applied after training. Every model is retrained
+  without the training patches above a threshold, and both versions are scored on the same validation extremes
   (hypothesis H3 in Section~\ref{sec:design}).
+  \item What does each loss gain in the tail in distribution, and what does it cost in point accuracy and false
+  alarms?
+  \item Does excursion-set geometry add anything beyond the intensity distribution? The area channel matches the
+  marginal law; the perimeter and euler channels extend the observable to a vector of geometric summaries, the
+  extension that \citet{chang2026eta} leave open.
+  \item Does a generative model fine-tuned with the loss as a reward behave as the deterministic one does?
 \end{enumerate}
-Question~3 rests on three hypotheses (Section~\ref{sec:design}): that the geometry of extreme events resembles that
+Question~1 rests on three hypotheses (Section~\ref{sec:design}): that the geometry of extreme events resembles that
 of ordinary ones (H1), that a model trained with the loss ties its high-threshold geometry to what it learns at lower
 thresholds (H2), and that it therefore produces more realistic extremes beyond the training range (H3). H1 is a
 property of the data, H2 of the learner, H3 the claim that matters; H3 without H1 would be luck, and H1 without H3 would
 mean the model does not use the geometry that is there.
 
-Our contributions are: (i) a comparison of the Minkowski loss with five alternatives at matched gradient budgets on
-hourly radar precipitation; (ii) a test of extrapolation beyond the training range by removing the extremes from
-training, with a size-matched random-removal control; (iii) a distributional reward that couples the loss to a
-residual flow-matching model; and (iv) two documented ways the structural losses are gamed, with the diagnostics
-that detect them. \needinput{Contributions: the analytical functionals and the persistent-homology variant were
+Our contributions are:
+(i) a controlled withheld-extremes test for super-resolution losses: every model is trained with and without the
+patches above $50.1\,\mathrm{mm}$ and scored on the same extremes, with the degradation reported against quantile
+mapping, day-block intervals and a size-matched random-removal control;
+(ii) a comparison of six losses at matched gradient budgets on hourly radar precipitation, which separates losses
+that re-weight pixels by intensity, and lose their tail where the training data stop, from losses that match the
+distribution or structure of the field, and keep it;
+(iii) a link to extreme-event-aware learning: the area term of the Minkowski loss is a per-patch, reweighted
+$1$-Wasserstein distance (Equation~\ref{eq:w1}), and we test whether geometry beyond the marginal carries to
+intensities no loss sees (H2);
+(iv) reward fine-tuning of a residual flow-matching model with the loss, in the manner of \citet{clark2024draft},
+which raises the tail in distribution but not beyond the training range; and
+(v) two documented ways the structural losses are gamed, with the diagnostics that detect them.
+\needinput{Contributions: the analytical functionals and the persistent-homology variant were
 contributions in the 2026-09 draft. The persistent-homology mode is not used in any result here; keep it, move it
 to an appendix, or drop it?}
 
@@ -159,10 +191,22 @@ work: intensity-weighted mean squared error from radar nowcasting \citeneeded{ba
 precipitation nowcasting}, the quantile (pinball) loss \citeneeded{quantile regression loss}, the fractions skill
 score \citep{roberts2008fss} used as a differentiable loss \citeneeded{FSS as a training loss}, spectral losses
 \citeneeded{spectral or Fourier loss for precipitation downscaling}, and quantile mapping as a post-processing step
-\citeneeded{empirical quantile mapping for bias correction}. Extreme-event-aware learning \citep{chang2026eta}
-regularises training by matching the statistics of a scalar observable of extremeness and bounds the resulting
-tail error in a transport distance. Our area channel matches a survival function, which is the same mechanism with a
-vector-valued observable (Section~\ref{sec:theory}); the perimeter and topology channels have no such guarantee.
+\citeneeded{empirical quantile mapping for bias correction}.
+
+\paragraph{Extreme-event-aware learning.} \citet{chang2026eta} regularise empirical risk minimisation with
+$\lambda\,W_1\bigl((g \circ \phi)_{\#}\mu, \nu_0\bigr)$, which matches the law of a scalar observable $g$ of the
+model output $\phi$ to a reference law $\nu_0$. The distance is estimated in quantile space and restricted to quantile
+levels above $\tau \approx 0.975$, and the inputs that realise those levels are reselected periodically during
+training. Their theory gives a lower bound on the tail error of estimators fitted without extremes (Theorem~4) and
+shows that $W_1$ controls the error on the extreme set up to constants (Theorems~7 and~9). In their precipitation
+experiment ($0.1^\circ$ ERA5-Land daily maxima of hourly precipitation; the low-resolution input subsampled from the
+high-resolution field; six months of training pairs), $g$ is the field maximum, $\nu_0$ is the law of maxima over all
+$25$ years including the evaluated fields, and the cost is $+8\,\%$ root-mean-square error. They state that matching the
+law does not identify the location or structure of the extremes, and name vector observables and structural
+constraints as future work. Our area channel matches each patch's intensity distribution to its own target's
+(Section~\ref{sec:theory}); the perimeter and euler channels are vector observables of the kind they propose, without a
+comparable guarantee. \todo{$\eta$-learning baseline: mean squared error plus a tail $W_1$ penalty on patch maxima,
+both arms, with a reference law fitted below the cut (EXPERIMENTS G2).}
 
 \paragraph{Reward fine-tuning.} Using a differentiable function of generated samples as a training reward follows
 reward fine-tuning of diffusion models \citep{clark2024draft}, whose documented failure modes -- reward hacking and
@@ -243,7 +287,21 @@ $L_1$ distance between survival functions equals the $1$-Wasserstein distance be
 \end{equation}
 Our loss integrates $|\log \hat{A} - \log A|$ over $\log u$ instead, so it is a reweighting of this distance, not the
 distance itself. A mean-squared-error model targets the conditional mean, not the survival function, and therefore
-under-populates high thresholds.
+under-populates high thresholds. The identity also holds per patch, with the empirical laws of the predicted and
+observed pixel intensities in place of $F_{\hat{X}}$ and $F_X$; on a pair of synthetic fields the integral of
+$|\hat{A} - A|$ and $|D|\,W_1$ agree to $0.1\,\%$, the residual being the threshold discretisation.
+
+\paragraph{Relation to extreme-event-aware learning.} Equation~\eqref{eq:w1} makes the area channel a penalty of the
+same kind as the $W_1$ regulariser of \citet{chang2026eta}, with two differences. The observable is the whole
+intensity distribution of a patch rather than its maximum, and the reference is each target's own distribution rather
+than a population law. The second difference decides what the loss can do beyond the training range. A population
+reference law imposes a tail; a per-patch target is silent above the largest value any training target reaches. In the
+cut arm the area channel therefore asks nothing of the model above $50.1\,\mathrm{mm}$, and any tail a model produces
+there is learned from below the cut, not imposed. Their Theorem~4 predicts that a model fitted without extremes, and
+accurate where data are abundant, misses the tail; the cut arm measures how much each loss changes that. The perimeter
+and euler channels turn the observable into a vector of geometric summaries per threshold, which is the extension
+\citet{chang2026eta} leave open; no transport bound covers them, and H2 (Section~\ref{sec:design}) tests empirically
+whether they carry information to intensities no loss sees.
 
 \paragraph{The topological term tracks the spatial maximum.} For a smooth stationary Gaussian field,
 $\mathbb{P}(\sup_D X \ge u) \approx \mathbb{E}[\chi(A_u)]$ with an error that vanishes super-exponentially as
@@ -704,9 +762,17 @@ exceedance ratio of $0.06$.
 \section{Discussion}
 \label{sec:disc}
 % ---------------------------------------------------------------------
-\needinput{The discussion depends on how you want to frame the results above. Points the data support, as a starting
-list:}
+\needinput{Framing agreed 2026-11-25 (DECISIONS §51): lead with the loss comparison under withheld extremes, frame it
+with extreme-event-aware learning, keep reward fine-tuning as the generative arm. Points the data support, as a
+starting list:}
 \begin{itemize}
+  \item Read through extreme-event-aware learning \citep{chang2026eta}, the losses split by what they compare. The
+  weighted-MSE and quantile losses re-weight pixel errors with weights tied to the training data, and their gain stops
+  where the training data stop (weighted MSE keeps $7\,\%$ of its exceedance mass when the extremes are removed, and $0\,\%$ of its H2
+  gain at $50.1\,\mathrm{mm}$). The area channel compares distributions, a per-patch reweighted $W_1$, and keeps its
+  tail without any reference law above the cut. This reading is our inference from one seed per rival; the
+  $\eta$-learning baseline, which imposes a fitted tail, is the direct comparison. \todo{Seeds 43 and 44 for area
+  only and the fractions-skill-score loss before this is a headline.}
   \item On the U-Net, the Minkowski, area-only and fractions-skill-score losses and quantile mapping keep their tail
   when extremes are removed from training; the weighted-MSE model loses it; the mean-squared-error model, which has
   almost no tail, loses most of what it has. Against quantile mapping, the area-only and Minkowski losses degrade
@@ -722,7 +788,8 @@ list:}
   target on both sides.
 \end{itemize}
 
-Limitations: all scores are on validation; most rows are one training seed; the flow-matching reward uses the full
+Limitations: all scores are on validation; most rows are one training seed; the $\eta$-learning baseline is not
+yet trained; the flow-matching reward uses the full
 threshold grid in the cut arm; the extremes in the validation set are those of one radar network and one period;
 the cut arm tests extrapolation in intensity, not in climate or in radar product (rungs R3--R5 of the ladder, not
 yet run). \needinput{Which of the remaining ladder rungs (R2 product shift, R3 NIMBUS, R5 gauges) belong in this
