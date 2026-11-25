@@ -1185,12 +1185,32 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
         99% (0, 0.23) after correcting for record length. Daily, so a lower bound for hourly.
       - Ailliot, Gaetan & Naveau (2026), arXiv:2601.08350 (read): 6-min Meteo-France stations, xi 0.15 (Brest) to
         0.35 (Lyon); cites a Swiss 81-station study where xi falls from 0.3 (30 min) to ~0 (daily).
-      - Not readable here (403), need the PDFs: Haruna, Blanchet & Favre, WRR, doi:10.1029/2022WR033362 (the Swiss
-        81-station study; hourly xi from its Fig. 6) and the same group's CombiPrecip radar IDAF paper,
-        doi:10.1029/2023WR035902 (Swiss radar, xi vs area: the closest match to patch maxima).
-      Reading (inference): hourly xi lies between the daily ~0.11 and the 30-min ~0.3, so 0.2 is in range; the maximum
-      over a patch keeps the tail index of the pixel values it is taken over, so point-scale xi transfers.
-      Independent fallback: fit SwissMetNet hourly maxima (`/home/fquareng/work/data/extremes/MCH/smn/`, B2).
+      - Haruna, Blanchet & Favre (2023), WRR, doi:10.1029/2022WR033362 (PDF read): EGPD fitted to all non-zero
+        intensities at 81 Swiss gauges (71 SwissMetNet), 10-min tipping buckets, >= 20 years. Summer: 75% of stations
+        have xi > 0.17 at d = 1 h, only 25% have xi > 0.06 at 24 h; weak duration dependence in winter (Fig. 6, §3.1).
+      - Haruna, Blanchet & Favre (2024), WRR, doi:10.1029/2023WR035902 (PDF read): EGPD IDAF on 17 years of CombiPrecip
+        (radar-gauge reanalysis). At the illustrated pixel (Adelboden), summer xi > 0.1 at D = 1 h even at
+        A = 1,089 km2, xi ~ 0 for D > 24 h; winter ~exponential. They stress the pattern varies across Switzerland.
+      - *SwissMetNet fit (ours, 2026-11-25)*, `scripts/analysis/smn_gpd_shape.py`, output `logs/smn_gpd_shape/`:
+        hourly totals (`1h` rows, 2010-2026, years >= 80% complete, >= 10 years), threshold = station quantile q of
+        all hours, runs declustering with a 24 h gap, GPD MLE per station (`fit_gpd`), plus a pooled xi (common xi,
+        sigma per station, grid 0.01) with a 50-replicate bootstrap over calendar years shared by all stations.
+        | season, q | stations | median peaks | station xi q25 / q50 / q75 | pooled xi | boot 95% |
+        | all, 0.998 | 259 | 154 | 0.10 / 0.19 / 0.27 | 0.20 | 0.17-0.21 |
+        | all, 0.999 | 259 | 89 | 0.08 / 0.18 / 0.28 | 0.20 | 0.16-0.21 |
+        | all, 0.9995 | 255 | 49 | -0.02 / 0.14 / 0.26 | 0.17 | 0.12-0.17 |
+        | JJA, 0.998 | 256 | 48 | -0.04 / 0.11 / 0.22 | 0.13 | 0.07-0.14 |
+        | JJA, 0.999 | 87 | 33 | -0.15 / 0.02 / 0.22 | 0.09 | 0.02-0.10 |
+        (JJA 0.9995: no station has 30 peaks.) The bootstrap intervals sit at or below the point estimate: the pooled
+        fit leans on a few years whose storms hit many stations at once (e.g. 2017-07-19, 47.9 mm/h at Adelboden), so
+        dropping such a year lowers xi more than doubling it raises it; read them as "few independent years", not as
+        precision. The JJA-only fits are lighter than Haruna 2023's summer EGPD (different method: EGPD on all wet
+        values vs POT on cluster peaks, and JJA thresholds leave ~30-50 peaks per station), so no seasonal claim.
+      Reading: the all-season gauge estimate is 0.17-0.20 across thresholds, the published hourly values are
+      >= 0.1-0.17 in summer, the daily limit ~0.11, so 0.2 is the central value and 0.1 / 0.3 bracket it. Patch maxima
+      (inference): the maximum over a patch keeps the tail index of the pixel values, so point-scale xi transfers;
+      CombiPrecip's xi > 0.1 at 1,089 km2 is consistent. The gauges are independent of the radar archive and of the
+      withheld extremes.
 
 **G3. FM rows (node32 GPU 1; after the cut FM base)**
 - [ ] Both arms: pixel energy, weighted pixel energy, fss, windowed spectral (+ the existing control, Minkowski
