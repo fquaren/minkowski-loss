@@ -1179,6 +1179,18 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
       at q = 0.975 / 0.99 / 0.999 / 0.9999 (mm), truth 34.0 / 51.8 / 114.1 / 189.1: cap 0.1 31.3 / 44.1 / 81.7 / 129.0;
       cap 0.2 32.2 / 46.8 / 97.7 / 178.4; cap 0.3 33.2 / 50.1 / 120.1 / 259.8. Full arm: untruncated fit, no cap (its
       MLE 0.23 would bind a 0.2 cap). Runs: cut arm xi 0.1 / 0.2 / 0.3 plus the full-arm gpd and the empirical oracle.
+      *Sources for the cap (searched 2026-11-25; only what was opened is cited):*
+      - Papalexiou & Koutsoyiannis (2013), WRR 49(1), 187-201, doi:10.1029/2012WR012557 (preprint PDF read): GEV shape
+        of annual-maximum DAILY rainfall, 15,137 records worldwide; limiting mean 0.114, 95% interval (0.03, 0.21),
+        99% (0, 0.23) after correcting for record length. Daily, so a lower bound for hourly.
+      - Ailliot, Gaetan & Naveau (2026), arXiv:2601.08350 (read): 6-min Meteo-France stations, xi 0.15 (Brest) to
+        0.35 (Lyon); cites a Swiss 81-station study where xi falls from 0.3 (30 min) to ~0 (daily).
+      - Not readable here (403), need the PDFs: Haruna, Blanchet & Favre, WRR, doi:10.1029/2022WR033362 (the Swiss
+        81-station study; hourly xi from its Fig. 6) and the same group's CombiPrecip radar IDAF paper,
+        doi:10.1029/2023WR035902 (Swiss radar, xi vs area: the closest match to patch maxima).
+      Reading (inference): hourly xi lies between the daily ~0.11 and the 30-min ~0.3, so 0.2 is in range; the maximum
+      over a patch keeps the tail index of the pixel values it is taken over, so point-scale xi transfers.
+      Independent fallback: fit SwissMetNet hourly maxima (`/home/fquareng/work/data/extremes/MCH/smn/`, B2).
 
 **G3. FM rows (node32 GPU 1; after the cut FM base)**
 - [ ] Both arms: pixel energy, weighted pixel energy, fss, windowed spectral (+ the existing control, Minkowski
