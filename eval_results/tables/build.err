@@ -1,0 +1,2 @@
+/work/fquareng/ch2/minkowski-loss/.claude/worktrees/fm-r4/scripts/analysis/main_table.py:175: RuntimeWarning: invalid value encountered in subtract
+  txt, lo, hi = ci(rpt[k] - b2[0][k], rbs[k] - b2[1][k])

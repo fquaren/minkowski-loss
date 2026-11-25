@@ -1,0 +1,88 @@
+model: fm
+tag: fm_ctl_s43_full
+split: val
+n_samples: 4096
+topology_mode: euler
+rmse_extreme: 1.9120161533355713
+rmse_overall: 0.3360569179058075
+rapsd_log_distance: 0.6212159395217896
+minkowski_distance: 1.0042198915034533
+fss_thr20.2_win1: 0.20459504556539598
+fss_thr20.2_win5: 0.4816203806918491
+fss_thr20.2_win11: 0.6745636179281782
+fss_thr20.2_win21: 0.7580824475712378
+fss_thr31.7_win1: 0.1626694473409802
+fss_thr31.7_win5: 0.4445871493164987
+fss_thr31.7_win11: 0.6291861752372814
+fss_thr31.7_win21: 0.710224793443307
+fss_thr50.1_win1: 0.11083123425692698
+fss_thr50.1_win5: 0.2704390011134086
+fss_thr50.1_win11: 0.32465724187696277
+fss_thr50.1_win21: 0.35187750502304493
+gpd_xi_pred: .nan
+gpd_xi_obs: -0.032209455504669596
+gpd_sigma_pred: .nan
+gpd_sigma_obs: 21.535860364854962
+gpd_xi_abs_err: .nan
+gpd_n_exc_pred: 107
+gpd_n_exc_obs: 290
+gpd_exc_count_ratio: 0.3689655172413793
+gpd_upper_endpoint_pred: .inf
+gpd_upper_endpoint_obs: 718.7191997791698
+rl_pred_lam10: .nan
+rl_obs_lam10: 97.89392711917846
+rl_pred_lam100: .nan
+rl_obs_lam100: 142.27147093642995
+rl_pred_lam1000: .nan
+rl_obs_lam1000: 183.47683977630953
+rl_bias_mean_abs: .nan
+anisotropy_axis_over_diag: 1.358994267296208
+peak_ratio_median: 0.8537030102833616
+peak_ratio_extreme_median: 0.45440944810316247
+SAL_median:
+- 0.20360727604822998
+- 0.0519017380923006
+- 0.06933241073934152
+extreme_threshold_mmph: 48.42355365753178
+pot_threshold_mmph: 50.1
+note: minkowski_distance is the training objective for Minkowski-trained models and
+  is not independent evidence there; anisotropy ~1 is isotropic, >1 means grid-aligned
+  structure; peak_ratio is predicted/observed patch maximum.
+conditioned:
+  u: 50.1
+  n_cases: 4096
+  n_obs_selected: 38
+  hit_rate: 0.2894736842105263
+  false_alarm_rate: 0.0032035485460818135
+  brier_max_ge_u: 0.0059051513671875
+  obs_selected:
+    share_obs_events: 1.0
+    exceedance_ratio: 0.23448275862068965
+    peak_ratio_median: 0.45299726724624634
+    pred_max_ge_u_share: 0.2894736842105263
+  input_selected:
+    share_obs_events: 0.34210526315789475
+    exceedance_ratio: 0.32673267326732675
+    peak_ratio_median: 0.7260276079177856
+    pred_max_ge_u_share: 0.23684210526315788
+twcrps_mean: 8.475305205829879e-05
+twcrps_extreme: 0.008455526400111402
+table:
+  u: 50.1
+  n_members: 16
+  n_obs_selected: 38
+  hit_rate: 0.3092105263157895
+  false_alarm_ratio: 0.43873517634812054
+  exceedance_ratio_obs: 0.27327586206896554
+  exceedance_ratio_input: 0.34808168316831684
+  peak_ratio_median_obs: 0.4702859958738978
+  maxq_ratio_q50: 0.5029916551751785
+  maxq_ratio_q90: 0.5999080992655546
+  mae_member: 0.055317528545856476
+  mae_ensemble_mean: 0.046297959983348846
+  anisotropy_member: 1.2698721644417357
+  fss_thr50.1_win11_member: 0.4231231064835593
+  twcrps_per_obs_tail_pixel: 19.61269325574239
+crps_mean: 0.03235636701446828
+crps_extreme: 0.23809698837759571
+ensemble_size: 16

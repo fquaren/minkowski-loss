@@ -1,0 +1,2 @@
+INVALID (2026-11-25): 1-epoch model. Training stopped by the anisotropy guard after epoch 1, but the R4 queue had no
+ABORT check and evaluated it as complete. Excluded from main_table.py. See EXPERIMENTS.md G3.

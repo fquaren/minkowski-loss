@@ -1,0 +1,9 @@
+{
+ "target_adam_share": 5.299870043184358,
+ "weights": {
+  "wmse": 0.00043,
+  "quantile": 0.068,
+  "fss": 0.00021,
+  "spectral_hann": 0.51
+ }
+}

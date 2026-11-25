@@ -1,0 +1,46 @@
+checkpoint: runs/sr_analytical/UNet_Ana_20261118_151313/unet_latest.pth
+split: val
+n_samples: 172050
+topology_mode: euler
+mae_overall: 0.04671059176325798
+rmse_overall: 0.16954471170902252
+mae_extreme: 0.44036224484443665
+rmse_extreme: 2.0210702419281006
+extreme_threshold_mmph: 54.92082492828377
+minkowski_distance: 1.878942969873492
+isoperimetric_violation_pct: 4.748077109367432
+rapsd_log_distance: 2.56377911567688
+SAL_median:
+- 0.8374461770137753
+- -0.06962684737708993
+- 0.04360297761744174
+SAL_mean:
+- 0.8760890614054315
+- -0.016021017955332246
+- 0.11962112691969616
+groups_mae_rmse:
+  all:
+    n: 172050
+    mae: 0.04671059176325798
+    rmse: 0.16954471170902252
+  q1_low:
+    n: 43013
+    mae: 0.0004048008704558015
+    rmse: 0.004883475136011839
+  q2:
+    n: 43012
+    mae: 0.0069826156832277775
+    rmse: 0.056238655000925064
+  q3:
+    n: 43012
+    mae: 0.03074222430586815
+    rmse: 0.15010903775691986
+  q4_high:
+    n: 43013
+    mae: 0.1487114131450653
+    rmse: 0.4669445753097534
+  extreme_top1pct:
+    n: 1721
+    mae: 0.44036224484443665
+    rmse: 2.0210702419281006
+note_crps: 'omitted: deterministic CRPS == MAE; CRPS enters with the Phase-2 ensemble'

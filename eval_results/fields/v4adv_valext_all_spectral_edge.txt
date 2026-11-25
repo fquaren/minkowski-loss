@@ -1,0 +1,27 @@
+n = 1024 patches, border B = 2 px, uniform expectation 6.2%
+model            edge% all  edge% pred>=u n pred>=u edge% false alarm  n FA border/inner med
+target                 8.7            6.4       187                 -     0             0.27
+MSE full               2.3            0.0         8                 -     0             0.39
+MSE cut                3.4            0.0         2                 -     0             0.41
+Mink full              0.6            0.0        43               0.0     1             0.15
+Mink cut               0.3            0.0        70               0.0    15             0.15
+hann0.51 full          1.4            0.0       203               0.0   129             0.16
+hann0.51 cut           1.0            0.0       164               0.0   110             0.17
+hann0.17 full          2.6            0.0       187               0.0   114             0.16
+hann0.17 cut           2.0            0.0       127               0.0    76             0.21
+hann0.051 full         2.3            0.0        89               0.0    56             0.24
+hann0.051 cut          1.2            0.0        46               0.0    24             0.28
+
+argmax distance from patch centre (px); uniform-in-square median ~36; share within 8 px of centre (uniform 1.2%)
+model            all: med  <8px%  FA: med  <8px%  spike%
+target               53.6    1.3      nan    0.0    14.8
+MSE full             53.0    1.2      nan    0.0     0.0
+MSE cut              52.9    1.4      nan    0.0     0.0
+Mink full            53.2    1.4     48.8    0.0     2.2
+Mink cut             53.8    1.3     48.5    6.7     4.9
+hann0.51 full         0.7   53.9      0.7  100.0    44.3
+hann0.51 cut          1.6   52.7      1.6  100.0    42.1
+hann0.17 full         1.6   52.6      1.6  100.0    45.5
+hann0.17 cut         27.1   47.6      0.7  100.0    40.0
+hann0.051 full       38.0   41.2      0.7  100.0    36.6
+hann0.051 cut        44.3   34.9      0.7  100.0    31.0

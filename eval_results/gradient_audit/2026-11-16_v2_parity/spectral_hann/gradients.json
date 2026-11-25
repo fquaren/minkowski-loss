@@ -1,0 +1,50 @@
+[
+ {
+  "checkpoint": "vanilla_v4",
+  "which": "best",
+  "epoch": 24,
+  "n_batches": 512,
+  "batch_size": 128,
+  "anneal": 0.1,
+  "adam_state": true,
+  "terms": {
+   "mse": {
+    "value_mean": 9.562607770874365e-05,
+    "per_batch_norm_median": 0.0003802208725587658,
+    "per_batch_norm_iqr": [
+     0.00029600126658375865,
+     0.0004890939555997419
+    ],
+    "mean_grad_norm": 0.0003195986713027229,
+    "signal_norm": 0.00031933535579014834,
+    "signal_norm_se": 9.124116191353569e-06,
+    "noise_fraction": 0.2946216895803535
+   },
+   "spectral": {
+    "value_mean": 0.0006806145604514313,
+    "per_batch_norm_median": 0.0017405145430107588,
+    "per_batch_norm_iqr": [
+     0.001323251600925934,
+     0.00218659083549208
+    ],
+    "mean_grad_norm": 0.0015303301705560603,
+    "signal_norm": 0.0015294812951140158,
+    "signal_norm_se": 3.213759100582427e-05,
+    "noise_fraction": 0.2277942566449772,
+    "lambda_used": 0.0005,
+    "parity_lambda": 0.20878670226976745,
+    "parity_lambda_se": 0.007499877973862291,
+    "share_r": 0.0023947885308996547,
+    "share_r_rel_se": 0.03592124350990471,
+    "mse_signal_below_noise": false,
+    "cos_mean_grads": 0.2813950777053833,
+    "cos_se": 0.015747691791463937,
+    "cos_noise_corrected": 0.28162687491222593,
+    "cos_noise_corrected_se": 0.015776043337766367,
+    "parity_lambda_per_batch_median": 0.2198010885386228,
+    "clip_engaged_frac": 0.0,
+    "adam_share": 0.005240188404590863
+   }
+  }
+ }
+]

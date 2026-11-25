@@ -1,0 +1,73 @@
+model: backbone
+tag: r4_mse_qm_full_s42
+split: val
+n_samples: 172050
+topology_mode: euler
+rmse_extreme: 2.309363603591919
+rmse_overall: 0.3849959075450897
+rapsd_log_distance: 2.7033681869506836
+minkowski_distance: 1.8477338041071556
+fss_thr20.2_win1: 0.348378947368421
+fss_thr20.2_win5: 0.5525872472171937
+fss_thr20.2_win11: 0.6400595059868779
+fss_thr20.2_win21: 0.6743766899120945
+fss_thr31.7_win1: 0.28892316263648166
+fss_thr31.7_win5: 0.48374102854113465
+fss_thr31.7_win11: 0.559175971139234
+fss_thr31.7_win21: 0.5892659957113827
+fss_thr50.1_win1: 0.2052529464570121
+fss_thr50.1_win5: 0.36196523774644096
+fss_thr50.1_win11: 0.41229533189862577
+fss_thr50.1_win21: 0.43564435972317295
+gpd_xi_pred: 0.4063069705356246
+gpd_xi_obs: 0.18346272303488134
+gpd_sigma_pred: 11.090487770375262
+gpd_sigma_obs: 14.927621745189205
+gpd_xi_abs_err: 0.22284424750074325
+gpd_n_exc_pred: 19299
+gpd_n_exc_obs: 15234
+gpd_exc_count_ratio: 1.2668373375344624
+gpd_upper_endpoint_pred: .inf
+gpd_upper_endpoint_obs: .inf
+rl_pred_lam10: 99.38842982062245
+rl_obs_lam10: 92.87225248698863
+rl_relbias_lam10: 0.07016280061202063
+rl_pred_lam100: 217.98919960757252
+rl_obs_lam100: 158.12891295606028
+rl_relbias_lam100: 0.37855370996033966
+rl_pred_lam1000: 520.2588045403559
+rl_obs_lam1000: 257.6895273256476
+rl_relbias_lam1000: 1.0189365471686167
+rl_bias_mean_abs: 0.489217685913659
+anisotropy_axis_over_diag: 2.216638734251359
+peak_ratio_median: 0.3911116704037373
+peak_ratio_extreme_median: 0.33295989973738466
+SAL_median:
+- 0.4866206089491597
+- -0.19692262008740935
+- 0.0466071541058386
+extreme_threshold_mmph: 54.92082492828377
+pot_threshold_mmph: 50.1
+note: minkowski_distance is the training objective for Minkowski-trained models and
+  is not independent evidence there; anisotropy ~1 is isotropic, >1 means grid-aligned
+  structure; peak_ratio is predicted/observed patch maximum.
+conditioned:
+  u: 50.1
+  n_cases: 172050
+  n_obs_selected: 2083
+  hit_rate: 0.1987518002880461
+  false_alarm_rate: 0.001082563085775474
+  brier_max_ge_u: 0.010770125314593315
+  obs_selected:
+    share_obs_events: 1.0
+    exceedance_ratio: 1.0348562426152028
+    peak_ratio_median: 0.34288686513900757
+    pred_max_ge_u_share: 0.1987518002880461
+  input_selected:
+    share_obs_events: 0.385501680268843
+    exceedance_ratio: 1.613817855540601
+    peak_ratio_median: 0.8915155529975891
+    pred_max_ge_u_share: 0.22611617858857416
+twcrps_mean: 0.00018760152904609631
+twcrps_extreme: 0.01709071928426896
+quantile_map: /work/fquareng/ch2/minkowski-loss/.claude/worktrees/rtx6000-node-detection-750d7c/logs/node40/qm/qm_full.json
