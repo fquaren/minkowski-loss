@@ -12,7 +12,8 @@ Inputs (researcher, 2026-11-25, "their setting"):
   TRAIN_METADATA_FILE) above their q0 quantile, right-truncated at ETA_TRUNCATE_AT when set (cut arm: the labelled
   list holds no maximum >= 50.1, so the likelihood is f / F(upper)). The population exceedance probability of u0 is
   solved from the fit, a = r / (1 - t + r t), r = labelled exceedance fraction, t = P(M > upper | M > u0); no count
-  of the removed rows is used. "empirical" is the oracle: the empirical law of the pool list's maxima (their
+  of the removed rows is used. ETA_GPD_XI_MAX caps the shape (cut arm 0.2, sensitivity 0.1 / 0.3; the cut-list
+  MLE is 0.82, far too heavy, EXPERIMENTS G2). "empirical" is the oracle: the empirical law of the pool list's maxima (their
   "ideal nu0", which in the cut arm leaks the removed extremes).
 
 Training (their Algorithm 1, IICT, on a random subpool): every ETA_REFRESH_STEPS steps, ETA_POOL_SIZE pool inputs are
@@ -28,13 +29,17 @@ import os
 import numpy as np
 import torch
 import torch.nn as nn
-from scipy.optimize import minimize
+from scipy.optimize import minimize, minimize_scalar
 from scipy.stats import genpareto
 from torch.utils.data import DataLoader, Subset
 
 
-def fit_gpd(y, upper=None):
-    """MLE (xi, sigma) of a GPD for exceedances y >= 0, optionally right-truncated at `upper` (same origin as y)."""
+def fit_gpd(y, upper=None, xi_max=None):
+    """MLE (xi, sigma) of a GPD for exceedances y >= 0, optionally right-truncated at `upper` (same origin as y).
+
+    xi_max caps the shape: if the MLE lies above it, xi is fixed at the cap and sigma is its profile optimum. On the
+    cut list the truncated MLE sits far above any plausible cap (xi 0.82; fixing 0.2 costs 84 log-likelihood
+    units), so there the cap is a choice of xi from outside the data (researcher, 2026-11-25)."""
     y = np.asarray(y, dtype=np.float64)
     n = len(y)
 
@@ -54,7 +59,13 @@ def fit_gpd(y, upper=None):
     m = y.mean()
     res = minimize(nll, x0=[0.1, np.log(0.9 * m)], method="Nelder-Mead",
                    options={"xatol": 1e-6, "fatol": 1e-6, "maxiter": 4000})
-    return float(res.x[0]), float(np.exp(res.x[1]))
+    xi, sigma = float(res.x[0]), float(np.exp(res.x[1]))
+    if xi_max is not None and xi > xi_max:
+        ls = np.log(sigma)
+        prof = minimize_scalar(lambda v: nll([xi_max, v]), bounds=(ls - 3.0, ls + 3.0), method="bounded",
+                               options={"xatol": 1e-8})
+        xi, sigma = float(xi_max), float(np.exp(prof.x))
+    return xi, sigma
 
 
 class ReferenceTail:
@@ -70,11 +81,11 @@ class ReferenceTail:
         return self._ppf(q)
 
     @classmethod
-    def from_gpd(cls, maxima, q0=0.95, upper=None):
+    def from_gpd(cls, maxima, q0=0.95, upper=None, xi_max=None):
         m = np.asarray(maxima, dtype=np.float64)
         u0 = float(np.quantile(m, q0))
         y = m[m > u0] - u0
-        xi, sigma = fit_gpd(y, upper=None if upper is None else float(upper) - u0)
+        xi, sigma = fit_gpd(y, upper=None if upper is None else float(upper) - u0, xi_max=xi_max)
         r = len(y) / len(m)
         t = 0.0 if upper is None else float(genpareto.sf(float(upper) - u0, xi, scale=sigma))
         a = r / (1.0 - t + r * t)
@@ -83,6 +94,8 @@ class ReferenceTail:
             return u0 + genpareto.ppf((q - (1.0 - a)) / a, xi, scale=sigma)
 
         kind = "gpd" if upper is None else f"gpd-trunc@{float(upper):g}"
+        if xi_max is not None:
+            kind += f" (xi cap {float(xi_max):g}{' binding' if xi == float(xi_max) else ''})"
         desc = f"{kind} xi={xi:.3f} sigma={sigma:.3g} u0={u0:.3g} a={a:.4g} (n={len(m)}, n_exc={len(y)})"
         return cls(ppf, desc, q_min=1.0 - a)
 
@@ -181,7 +194,8 @@ def build_eta(config, device):
     upper = config.get("ETA_TRUNCATE_AT")
     if kind == "gpd":
         ref = ReferenceTail.from_gpd(_list_maxima(config["TRAIN_METADATA_FILE"]),
-                                     q0=float(config.get("ETA_GPD_Q0", 0.95)), upper=upper)
+                                     q0=float(config.get("ETA_GPD_Q0", 0.95)), upper=upper,
+                                     xi_max=config.get("ETA_GPD_XI_MAX"))
     elif kind == "empirical":
         ref = ReferenceTail.empirical(_list_maxima(pool_file))
     else:

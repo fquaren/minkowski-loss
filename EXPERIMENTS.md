@@ -1169,6 +1169,16 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
       the default q0 = 0.95 worst (xi 0.82, 0.9999 at 3,491 mm). On synthetic GPD data the truncated fit recovers a
       but its shape scatters too (tests). Options: a different q0, a bound or prior on xi, their tail cutoff gamma
       (SI §6.5, Q(q(1-gamma))), or report it as the misspecified-nu0 row (their SI Table 2 is the same question).
+      *Decided 2026-11-25 (researcher): cap xi, cut arm xi <= 0.2, sensitivity rows 0.1 and 0.3.* Why this is a choice,
+      not a fix: the truncated likelihood prefers a heavy tail (fixing xi = 0.2 costs 84 log-likelihood units at
+      q0 0.95), so the cap always binds and sets the extrapolated tail; my reading (untested) is that 21-50 mm is
+      pre-asymptotic and decays more slowly than the tail above the cut. The value must come from outside the
+      withheld extremes (the full-list xi 0.23 uses them): source to be cited [CITE?: GPD shape of hourly
+      precipitation extremes], or SwissMetNet gauge hourly maxima. `ETA_GPD_XI_MAX` (`fit_gpd(xi_max=)`: xi fixed at
+      the cap, sigma its profile optimum; startup line says "xi cap 0.2 binding"); tests 13/13. Cut-arm nu0 quantiles
+      at q = 0.975 / 0.99 / 0.999 / 0.9999 (mm), truth 34.0 / 51.8 / 114.1 / 189.1: cap 0.1 31.3 / 44.1 / 81.7 / 129.0;
+      cap 0.2 32.2 / 46.8 / 97.7 / 178.4; cap 0.3 33.2 / 50.1 / 120.1 / 259.8. Full arm: untruncated fit, no cap (its
+      MLE 0.23 would bind a 0.2 cap). Runs: cut arm xi 0.1 / 0.2 / 0.3 plus the full-arm gpd and the empirical oracle.
 
 **G3. FM rows (node32 GPU 1; after the cut FM base)**
 - [ ] Both arms: pixel energy, weighted pixel energy, fss, windowed spectral (+ the existing control, Minkowski

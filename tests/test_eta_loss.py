@@ -54,6 +54,25 @@ def test_reference_truncated_gpd_extrapolates_population_tail():
     assert ref.quantile(np.array([0.995]))[0] > cut
 
 
+def test_gpd_fit_xi_cap_binds_and_profiles_sigma():
+    y = _gpd(200_000, seed=11)
+    xi, sigma = fit_gpd(y, xi_max=0.1)                       # MLE ~0.2 > cap: xi pinned at the cap
+    assert xi == 0.1
+    s = np.linspace(0.9 * sigma, 1.1 * sigma, 41)            # sigma is the profile optimum at xi = 0.1
+    nll = [-genpareto.logpdf(y, 0.1, scale=v).sum() for v in s]
+    assert abs(s[int(np.argmin(nll))] / sigma - 1) < 0.01
+    assert fit_gpd(y, xi_max=0.5) == fit_gpd(y)              # a cap above the MLE changes nothing
+
+
+def test_reference_reports_binding_cap():
+    pop = _gpd(400_000, seed=12)
+    cut = genpareto.ppf(0.99, XI, scale=SIGMA)
+    ref = ReferenceTail.from_gpd(pop[pop < cut], q0=0.95, upper=cut, xi_max=0.1)
+    assert "xi=0.100" in ref.desc and "cap 0.1 binding" in ref.desc
+    free = ReferenceTail.from_gpd(pop, q0=0.95, xi_max=0.5)
+    assert "binding" not in free.desc and "cap 0.5" in free.desc
+
+
 def test_reference_refuses_levels_below_the_fitted_tail():
     ref = ReferenceTail.from_gpd(_gpd(100_000, seed=4), q0=0.95)
     with pytest.raises(ValueError):
