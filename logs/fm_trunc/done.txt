@@ -1,0 +1,2 @@
+minktr_full_s42 runs/sr_fm_minkowski/FMtr_minktr_full_s42_20261124_122914 1.1 epochs=10
+minktr_cut_s42 runs/sr_fm_minkowski/FMtr_minktr_cut_s42_20261125_005311 1.1 epochs=10
