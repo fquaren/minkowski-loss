@@ -1148,6 +1148,27 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
       lambda by gradient-norm parity like the other rivals (their own rule is the same norm balance). Code: a loss
       in `src/losses/` with a known-answer test in `tests/` (W1 of two known laws). ~46 h per run on node40.
       -> verify: startup lines (loss, lambda, nu0 source, tau), activity vs MSE, patch-max PDF against nu0.
+      *Built 2026-11-25 (researcher: "their setting" + IICT on a random subpool).* `src/losses/eta.py`
+      (`fit_gpd` with right truncation, `ReferenceTail`, `tilted_w1`, `select_tail`, `TailSet`), `STRUCTURAL_LOSS: eta`
+      in `build_structural_loss`, tail-set path in `src/trainers/unet_analytical.py` (refresh every ETA_REFRESH_STEPS,
+      val geom = tilted W1 of the validation maxima against nu0) and `INIT_CHECKPOINT` (weights only, their ERM
+      pre-training). Keys: ETA_POOL_METADATA_FILE (full list in both arms; the cut arm's removed hours enter as
+      unlabelled inputs), ETA_REFERENCE gpd|empirical, ETA_TRUNCATE_AT (cut arm 50.1), ETA_GPD_Q0 0.95, ETA_TAU 0.975,
+      ETA_POOL_SIZE 65536, ETA_REFRESH_STEPS 1000, ETA_TAIL_BATCH 32, ETA_POOL_WORKERS 2. No default weight: set
+      STRUCTURAL_LOSS_WEIGHTS[eta] from a parity audit. Tests `tests/test_eta_loss.py` (11, fail before / pass after;
+      the 4 `test_losses.py` Minkowski failures are on HEAD too).
+      Smoke (node40 GPU 0, cut arm from `r4_mse_cut_s42`, 0.05% data, subpool 2048, refresh 5, w 1e-4;
+      `logs/eta_smoke/`, `logs/node40/eta_smoke_20261125_122959.log`): startup and refresh lines as intended, finite
+      loss, the term is active (tail-set predicted maxima 17.5 -> 56 mm in 5 steps against targets ~143 mm).
+      **Cost:** a 2,048-input refresh took ~30-40 s (2 workers, spawn); 65,536 every 1,000 steps would add hours per
+      epoch. Size pool / refresh before the real runs.
+      **Decision needed (researcher): the honest cut-arm nu0 is badly too heavy.** Quantiles at q = 0.975 / 0.99 /
+      0.999 / 0.9999 (mm): empirical full list 34.0 / 51.8 / 114.1 / 189.1; untruncated GPD on the full list (q0 0.95,
+      xi 0.23) 34.1 / 51.2 / 114.4 / 221.7, so the method is sound where the data reach; GPD right-truncated at 50.1 on
+      the cut list: xi 0.35-0.82 depending on q0 (0.8 / 0.9 / 0.95 / 0.97), q = 0.999 at 146-531 mm (1.3-4.6x truth),
+      the default q0 = 0.95 worst (xi 0.82, 0.9999 at 3,491 mm). On synthetic GPD data the truncated fit recovers a
+      but its shape scatters too (tests). Options: a different q0, a bound or prior on xi, their tail cutoff gamma
+      (SI §6.5, Q(q(1-gamma))), or report it as the misspecified-nu0 row (their SI Table 2 is the same question).
 
 **G3. FM rows (node32 GPU 1; after the cut FM base)**
 - [ ] Both arms: pixel energy, weighted pixel energy, fss, windowed spectral (+ the existing control, Minkowski

@@ -25,6 +25,7 @@ from tqdm import tqdm
 from src.data.datasets import DeterministicSRDataset
 from src.losses.minkowski import AnalyticalMinkowskiLoss  # noqa: F401 (kept for compatibility)
 from src.losses.competing import build_structural_loss, resolve_structural_weight
+from src.losses.eta import tilted_w1
 from src.models.unet import LogSpaceResidualUNet
 from src.trainers.base import (
     EarlyStopping,
@@ -142,6 +143,14 @@ def run_training(config, args, trial=None):
         geom_fn = build_structural_loss(structural_name, config, device)
         logger.info(f"auxiliary structural loss: {geom_fn.name} (space={geom_fn.space})")
         logger.info(f"structural weight w_max={w_max:g} (from {w_source})")
+        # eta (η-learning, src/losses/eta.py) runs through a tail set of pool inputs, not per batch,
+        # and starts from an MSE checkpoint (their ERM pre-training): weights only, fresh optimiser.
+        tail = geom_fn.fn if getattr(geom_fn, "needs_tail_set", False) else None
+        eta_step = 0
+        init_ckpt = config.get("INIT_CHECKPOINT")
+        if init_ckpt and not resume:
+            model.load_state_dict(torch.load(init_ckpt, map_location=device, weights_only=False)["model_state_dict"])
+            logger.info(f"initialised from {init_ckpt} (weights only, fresh optimiser)")
 
         optimizer = optim.AdamW(model.parameters(), lr=lr, weight_decay=wd)
         sched = optim.lr_scheduler.ReduceLROnPlateau(
@@ -154,6 +163,7 @@ def run_training(config, args, trial=None):
         grad_scaler = torch.amp.GradScaler("cuda", enabled=amp_enabled)
         early_stopper = EarlyStopping(patience=patience, verbose=(trial is None))
         max_val_t = torch.tensor(scaler_val, device=device, dtype=torch.float32)
+        decode_phys = lambda y: F.relu(torch.expm1(torch.clamp(y * max_val_t, max=7.0)))  # noqa: E731
 
         best_val_loss = float("inf")
         start_epoch = 0
@@ -188,13 +198,19 @@ def run_training(config, args, trial=None):
                 Y = Y.to(device, non_blocking=True)
                 Y_gamma = Y_gamma.to(device, non_blocking=True)
 
+                if tail is not None and w_geom > 0 and (tail.x is None or eta_step % tail.refresh_steps == 0):
+                    tail.refresh(model, decode_phys, device, amp=amp_enabled)
+                    logger.info(f"eta tail set refreshed at step {eta_step}: {tail.last}")
+
                 optimizer.zero_grad()
                 with torch.amp.autocast(device.type, enabled=amp_enabled):
                     Y_pred = model(X)
                     loss_mse = mse_fn(Y_pred, Y)
                     loss_geom = torch.tensor(0.0, device=device)
 
-                    if w_geom > 0:
+                    if w_geom > 0 and tail is not None:
+                        loss_geom = tail.loss(model, decode_phys)
+                    elif w_geom > 0:
                         pred_phys = F.relu(torch.expm1(
                             torch.clamp(Y_pred[:, 0:1] * max_val_t, max=7.0)))
                         target_phys = F.relu(torch.expm1(
@@ -219,12 +235,15 @@ def run_training(config, args, trial=None):
                 r_total += total.item()
                 r_mse += loss_mse.item()
                 r_geom += loss_geom.item()
+                if tail is not None and w_geom > 0:
+                    eta_step += 1
 
             n_train = len(train_loader)
 
             # --- Validate ---
             model.eval()
             v_mse, v_geom = 0.0, 0.0
+            v_max = []                      # eta: predicted patch maxima of the validation set
 
             with torch.no_grad():
                 for X, Y, Y_gamma in val_loader:
@@ -236,7 +255,9 @@ def run_training(config, args, trial=None):
                         Y_pred = model(X)
                         lm = mse_fn(Y_pred, Y)
                         lg = torch.tensor(0.0, device=device)
-                        if w_max > 0:
+                        if w_max > 0 and tail is not None:
+                            v_max.append(decode_phys(Y_pred[:, 0:1].float()).amax(dim=(1, 2, 3)).cpu())
+                        elif w_max > 0:
                             pp = F.relu(torch.expm1(
                                 torch.clamp(Y_pred[:, 0:1] * max_val_t, max=7.0)))
                             tp = F.relu(torch.expm1(
@@ -254,6 +275,8 @@ def run_training(config, args, trial=None):
             n_val = len(val_loader)
             avg_val_mse = v_mse / n_val
             avg_val_geom = v_geom / n_val
+            if tail is not None and v_max:  # tilted W1 between the validation maxima and nu0
+                avg_val_geom = tilted_w1(torch.cat(v_max).double().numpy(), tail.ref, tail.tau)
             # Selection / early-stopping monitor: full-target-weight total loss.
             # w_max (not the warmup w_geom) keeps the criterion stable across the
             # warmup ramp; reduces to val_mse when w_max == 0 (MSE-only control).

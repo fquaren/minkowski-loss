@@ -526,7 +526,7 @@ class StructuralLoss(nn.Module):
 
     def __init__(self, fn: nn.Module, name: str, space: str,
                  needs_gamma: bool = False, needs_reference: bool = False,
-                 needs_target_field: bool = False):
+                 needs_target_field: bool = False, needs_tail_set: bool = False):
         super().__init__()
         self.fn = fn
         self.name = name
@@ -534,6 +534,7 @@ class StructuralLoss(nn.Module):
         self.needs_gamma = needs_gamma
         self.needs_reference = needs_reference
         self.needs_target_field = needs_target_field
+        self.needs_tail_set = needs_tail_set    # eta: the trainer calls fn.refresh / fn.loss, not forward
 
     def forward(self, pred_norm, target_norm, pred_phys, target_phys,
                 gamma_target=None, reference_phys=None, anneal_factor: float = 0.05):
@@ -635,6 +636,11 @@ def build_structural_loss(name: str, config: dict, device) -> StructuralLoss:
         )
         return StructuralLoss(fn, "wetarea", "phys").to(device)
 
+    if name == "eta":
+        from src.losses.eta import build_eta
+        fn, desc = build_eta(config, device)
+        return StructuralLoss(fn, "eta " + desc, "phys", needs_tail_set=True).to(device)
+
     if name == "opticalflow":
         fn = OpticalFlowConsistencyLoss(
             x_dim=patch, y_dim=patch,
@@ -648,7 +654,7 @@ def build_structural_loss(name: str, config: dict, device) -> StructuralLoss:
 
     raise ValueError(
         f"unknown STRUCTURAL_LOSS {name!r}; expected one of: "
-        "minkowski, spectral, ssim, wetarea, opticalflow, wmse, quantile, fss, ph"
+        "minkowski, spectral, ssim, wetarea, opticalflow, wmse, quantile, fss, ph, eta"
     )
 
 
