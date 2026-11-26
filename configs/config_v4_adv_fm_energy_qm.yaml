@@ -86,7 +86,7 @@ REWARD_ANNEAL: 0.05
 REWARD_LR: 1.0e-05
 REWARD_EPOCHS: 10
 REWARD_BATCH_SIZE: 8
-REWARD_VAL_BATCHES: 20
+REWARD_VAL_BATCHES: 100     # per-epoch guard; 20 batches false-aborted pixel and spectralhann full (epoch-3 models read 1.43 at 100, clean 1.44; logs/guard_noise, 2026-11-26)
 REWARD_GRAD_CHECKPOINT: true
 REWARD_STEPS_PER_EPOCH: 500
 REWARD_GUARD_AUTO: true
