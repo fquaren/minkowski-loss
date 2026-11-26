@@ -1262,6 +1262,25 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
       control and Minkowski runs read ~1.1-1.4 / ~0.8-1.0 at epoch 1. Cause not identified (no BatchNorm in the FM
       model); it does not touch the queued runs, which use 500 steps per epoch and 8 / 20 guard / val batches.
       *Relaunched 22:10* after fixing its cut-arm evals to use the cut sigma_r (DECISIONS §47); still waiting.
+      *Status 2026-11-26: every full-arm row aborted at parity* (pixel, spectralhann epoch 3 on anisotropy 1.93 / 1.98;
+      pixeltw epoch 3, anisotropy 2.29; fss epoch 1, peak ratio 1.96; bounds 1.85 / 1.15), and so did areatr in both
+      arms (peak ratio 1.19 / 1.30, `logs/fm_trunc`). **The anisotropy aborts are mostly guard noise:**
+      `logs/guard_noise/guard_noise.py` on the aborted epoch-3 checkpoints (100 batches, seeds 42-47) gives pixel
+      1.35-1.47 (mean 1.43), spectralhann 1.36-1.47 (1.43), pixeltw 1.44-1.55 (1.52), against clean FM 1.36-1.49
+      (1.44). The per-epoch check uses 20 batches of one member, whose clean-model mean exceeds 1.85 in ~2% of epochs
+      (bootstrap of the per-batch values; single batches reach 4-7). pixel and spectralhann also logged near-identical
+      guard trajectories (same seed, same val noise). The peak-ratio aborts are outside every control epoch (0.74-1.06).
+      *Decided 2026-11-26 (researcher):* (a) `REWARD_VAL_BATCHES: 100` in the base energy_qm config (radar-day-exclusion
+      and main), so every fine-tune from the next one on, including the queued G3 cut rows and minktr s43/s44;
+      (b) pixel, pixeltw, spectralhann full rerun at parity; (c) fss and areatr: descending bracket below parity
+      (§16 / §45), w/3 in both arms, w/10 only if w/3 aborts; both abort -> reported as gamed. Queue
+      `fm-r4/scripts/hpc/run_fm_bracket_queue.sh` (log `logs/fm_bracket/queue.log`, done list `logs/fm_bracket/done.txt`),
+      launched 10:05 on node32, waits for FM_TRUNC_QUEUE_DONE (~11-30). Order: ctl_full_s44, then per row and arm from
+      the parity run's outcome (cut rows still running are classified when the queue starts: anisotropy abort at 20
+      batches -> rerun, any other abort -> bracket). Evals into `v4adv_val{ext,sub}_tab`, tags `fm_g3_<row>_<arm>_s42`
+      (reruns), `fm_g3_<row>_w<w>_<arm>_s42` / `fm_areatr_w<w>_<arm>_s42` (bracket). Bracket weights: fss 1 / 0.31,
+      areatr 9.3 / 2.8. -> verify: startup lines (`REWARD_VAL_BATCHES: 100` in the queue's fine-tune line, sigma_r from
+      config, grid truncated for areatr), then activity vs control and panels before reading any tail column.
 - [ ] **Main table on validation (DECISIONS §47, 2026-11-23).** Scores: FM member averages, q50/q90 patch-maximum
       ratios for RL, FAR, twCRPS per observed tail pixel + CRPS. Re-evals of every table row (U-Net: MSE s42-44, MSE+QM,
       wMSE, quantile, FSS, spectral Hann 0.051, area, Minkowski s42-44, random drop; FM: clean, control and Minkowski
@@ -1339,6 +1358,14 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
             draw noise (1.1-1.66 on near-clean models) stays below the new bound.
       - [ ] Retrain FM control s44 full (Minkowski s44 is now `minktr` only, since `mink_cut_s44` is DROPPED), or
             drop s44 from FM control; then evaluate `ctl_cut_s44` and rebuild the main table.
+            *2026-11-26: retrain queued* as step 1 of `run_fm_bracket_queue.sh` (it moves the INVALID eval dirs aside to
+            `fm_ctl_s44_full.INVALID_20261125`, evaluates into `_tab`, and adds the run to `logs/fm_r4/done.txt` for
+            `tab_evals.py`). `ctl_cut_s44` eval into `_tab` launched on node40 GPU 3 (`logs/node40/tab_s44_*.log`).
+            Then add s44 to the FM control row of `main_table.py` and rebuild.
+      - [ ] *Main table rows still to wire (2026-11-26):* `FM + Minkowski (grid < 50.1)` added (`fm_minktr@s42-44`;
+            1/3 seeds so far). FM + area only still points at the dropped `fm_g3_area`: switch it to the areatr bracket
+            tag the queue picks, and the fss row to its bracket tag. Interim build with s42 minktr (scratch only, not
+            written to `eval_results/tables`): ΔExc +7% [-7, +37] against the full-grid row's -23% [-33, -2]; one seed.
       - [ ] Any FM queue must refuse to evaluate a guard-aborted run (the trunc and G3 queues already do).
 
 **G4. Scorecard v2**
