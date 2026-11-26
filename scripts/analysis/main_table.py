@@ -38,7 +38,8 @@ DET = [("MSE", ["mse_s42", "mse_s43", "mse_s44"]), ("MSE + QM", ["mse_qm_s42"]),
 GEN = [("FM clean", ["fm_clean"]), ("FM control", ["fm_ctl_s42", "fm_ctl_s43"]),
        ("FM + pixel ES", ["fm_g3_pixel@s42"]), ("FM + tw-pixel ES", ["fm_g3_pixeltw@s42"]),
        ("FM + FSS", ["fm_g3_fss@s42"]), ("FM + spectral (Hann) †", ["fm_g3_spectralhann@s42"]),
-       ("FM + area only", ["fm_g3_area@s42"]), ("FM + Minkowski", ["fm_mink_s42", "fm_mink_s43"])]
+       ("FM + area only", ["fm_g3_area@s42"]), ("FM + Minkowski", ["fm_mink_s42", "fm_mink_s43"]),
+       ("FM + Minkowski (grid < 50.1)", ["fm_minktr@s42", "fm_minktr@s43", "fm_minktr@s44"])]
 # (block, rows, bulk baseline for ΔMAE, interaction baseline, pre-stated interaction baseline reported in the appendix)
 # U-Net interaction baseline: MSE + QM, not MSE (researcher 2026-11-24, DECISIONS §49): the MSE exceedance ratio is so
 # close to 0 that it is 0 in some day resamples, which leaves its relative degradation undefined. §47's MSE baseline

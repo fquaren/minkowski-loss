@@ -1,2 +1,4 @@
 minktr_full_s42 runs/sr_fm_minkowski/FMtr_minktr_full_s42_20261124_122914 1.1 epochs=10
 minktr_cut_s42 runs/sr_fm_minkowski/FMtr_minktr_cut_s42_20261125_005311 1.1 epochs=10
+areatr_full_s42 ABORT runs/sr_fm_minkowski/FMtr_areatr_full_s42_20261125_131155 28 epochs=1  peak ratio 1.192 > 1.150 
+areatr_cut_s42 ABORT runs/sr_fm_minkowski/FMtr_areatr_cut_s42_20261125_141949 28 epochs=1  peak ratio 1.304 > 1.173 
