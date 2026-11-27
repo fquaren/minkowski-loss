@@ -1281,6 +1281,26 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
       (reruns), `fm_g3_<row>_w<w>_<arm>_s42` / `fm_areatr_w<w>_<arm>_s42` (bracket). Bracket weights: fss 1 / 0.31,
       areatr 9.3 / 2.8. -> verify: startup lines (`REWARD_VAL_BATCHES: 100` in the queue's fine-tune line, sigma_r from
       config, grid truncated for areatr), then activity vs control and panels before reading any tail column.
+      *Status 2026-11-27 (cut arm):* pixel_cut aborted at epoch 8 on peak ratio 1.228 > 1.173 (20 val batches, started
+      before the change); pixeltw_cut **trained to NaN from step ~45 and was evaluated as finished** (INVALID: `INVALID.txt`
+      in `v4adv_val{ext,sub}/fm_g3_pixeltw_cut_s42`, done line marked); fss_cut aborted at epoch 1, peak ratio 1.28;
+      spectralhann_cut healthy (anisotropy 1.32-1.43, peak 0.85-0.97 through epoch 6). Causes and fixes:
+      - *NaN:* pixel_tw weights each level by 1/P(Y >= u) on the training list; the G3 configs did not truncate the
+        grid, so on the cut list the levels above 50.1 got P = 0 and weight inf (`top weight inf` in the log), and
+        NaN > bound is False, so no guard tripped. Fix: `guard_trips` in `src/trainers/reward_finetune.py` stops on a
+        non-finite anisotropy, peak ratio or val_reward, logged with the ABORT prefix the queues grep for
+        (`tests/test_reward_guard.py`: fails before, passes after; `test_reward_form.py` still passes).
+      - *Grid:* pixel_tw and fss now run truncated below 50.1, as the U-Net rows and §48 (rows `pixeltwtr`, `fsstr`).
+        Parity on node40 (`logs/fm_g3tr/`, full list, 4 batches): pixeltwtr **30** (same as untruncated: the levels
+        above 50.1 add no gradient in 4 batches), fsstr **2.7** (was 3.1). 3-step cut-arm smokes: 13 levels to 31.7,
+        pixel_tw top weight 3.5e5 on the cut list (finite), no NaN, guards inside the bounds.
+      - *pixel_cut peak abort is 20-batch noise too:* `guard_noise.py` (now also logs the peak guard) on its epoch-8
+        checkpoint, seeds 42-47: peak 0.98-1.08 at 100 batches (mean 1.01; 1.05-1.13 at 20), clean cut FM 0.89-0.96
+        (mean 0.91; seed 42 reproduces the logged baseline 0.902): a real shift of ~+11%, well below 1.173.
+        (`logs/guard_noise/{aborted_pixel_cut_s42,clean_cut}.json`.) So the rule is now: **any abort decided with 20 val batches is
+        rerun at parity with 100 first** (this includes areatr, both arms); an abort at 100 batches goes to the bracket.
+      Queue revised and relaunched 2026-11-27 11:23 (same file and logs; it was only waiting). Main table: tw-pixel ES
+      and FSS rows now read `fm_g3_pixeltwtr@s42` and `fm_g3_fsstr@s42`.
 - [ ] **Main table on validation (DECISIONS §47, 2026-11-23).** Scores: FM member averages, q50/q90 patch-maximum
       ratios for RL, FAR, twCRPS per observed tail pixel + CRPS. Re-evals of every table row (U-Net: MSE s42-44, MSE+QM,
       wMSE, quantile, FSS, spectral Hann 0.051, area, Minkowski s42-44, random drop; FM: clean, control and Minkowski
