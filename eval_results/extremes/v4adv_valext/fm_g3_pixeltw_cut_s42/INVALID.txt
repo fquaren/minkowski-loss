@@ -1,0 +1,1 @@
+INVALID 2026-11-27: pixeltw_cut_s42 trained to NaN from step ~45 (pixel_tw weight 1/P(Y>=u) is inf above 50.1 on the cut list; grid not truncated). Do not use. EXPERIMENTS G3.
