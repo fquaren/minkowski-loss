@@ -377,6 +377,23 @@ def pixel_energy_reward(fields, target_field, max_val=None, reference=None):
     return _energy_l1(_norm(fields, max_val).flatten(2), _norm(target_field, max_val).flatten(1))
 
 
+def guard_trips(aniso, peak, v_reward, aniso_max, peak_max):
+    """Reasons to stop after an epoch's validation; empty when the run may go on.
+
+    Non-finite values trip first: NaN > bound is False, so a diverged run would otherwise pass every
+    bound (pixeltw_cut_s42, 2026-11-26). The caller logs "ABORT: reward hacking detected -- ...",
+    the line the queues grep for, so a NaN run is never evaluated.
+    """
+    if not all(np.isfinite(x) for x in (aniso, peak, v_reward)):
+        return [f"non-finite validation (anisotropy {aniso}, peak ratio {peak}, val_reward {v_reward})"]
+    tripped = []
+    if aniso > aniso_max:
+        tripped.append(f"anisotropy {aniso:.3f} > {aniso_max:.3f} (grid-aligned structure)")
+    if peak > peak_max:
+        tripped.append(f"peak ratio {peak:.3f} > {peak_max:.3f} (amplitude overshoot)")
+    return tripped
+
+
 # Set by configure_pixel_rewards: the modes below depend on the threshold grid / training list.
 _PIXEL_CFG = {}
 
@@ -743,11 +760,7 @@ def run_reward_finetune(config, args):
                             "val_reward": v_reward, "anisotropy": aniso, "peak_ratio": peak},
                            os.path.join(out_dir, "fm_mink_best.pth"))
 
-            tripped = []
-            if aniso > aniso_max:
-                tripped.append(f"anisotropy {aniso:.3f} > {aniso_max:.3f} (grid-aligned structure)")
-            if peak > peak_max:
-                tripped.append(f"peak ratio {peak:.3f} > {peak_max:.3f} (amplitude overshoot)")
+            tripped = guard_trips(aniso, peak, v_reward, aniso_max, peak_max)
             if tripped:
                 logger.info("ABORT: reward hacking detected -- " + "; ".join(tripped) +
                             ". Lower REWARD_WEIGHT, raise REWARD_PROXIMAL_WEIGHT, or reduce "

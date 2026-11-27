@@ -3,12 +3,16 @@
 # FM_TRUNC_QUEUE_DONE. Order:
 #   1. FM control s44 full (the 11-23 run was a 1-epoch guard abort, INVALID); evaluated into the _tab directories.
 #   2. Per rival row and arm (seed 42), from the parity run's outcome in logs/fm_g3/done.txt / logs/fm_trunc/done.txt:
-#      - finished                                      -> nothing to do
-#      - ABORT on anisotropy with REWARD_VAL_BATCHES 20 -> rerun at parity (base config now has 100). The 20-batch
-#        per-epoch check false-aborted pixel and spectralhann full: their epoch-3 models read 1.43 at 100 batches,
-#        clean FM 1.44, bound 1.85 (logs/guard_noise/aborted_*.json).
-#      - any other ABORT (peak ratio, or anisotropy at 100 batches) -> descending bracket below parity, DECISIONS
-#        §16 / §45: w/3, then w/10 only if w/3 aborts. Both abort -> recorded GAMED_AT_ALL_WEIGHTS.
+#      - finished                                 -> nothing to do
+#      - ABORT with REWARD_VAL_BATCHES 20          -> rerun at parity (base config now has 100). The 20-batch
+#        per-epoch check false-aborted pixel and spectralhann full on anisotropy (epoch-3 models 1.43 at 100 batches,
+#        clean FM 1.44, bound 1.85) and pixel cut on peak ratio (epoch-8 model 0.98-1.06 at 100 batches, clean cut
+#        0.90-0.93, bound 1.173): logs/guard_noise/aborted_*.json (revised 2026-11-27, was anisotropy only).
+#      - ABORT at 100 batches (first run or rerun) -> descending bracket below parity, DECISIONS §16 / §45: w/3, then
+#        w/10 only if w/3 aborts. Both abort -> recorded GAMED_AT_ALL_WEIGHTS.
+#      pixel_tw and fss run on the grid truncated below 50.1 (rows pixeltwtr, fsstr; as §48), with their own parity
+#      weights (logs/fm_g3tr/weights.txt): the untruncated pixel_tw weight 1/P(Y >= u) is inf above 50.1 on the cut
+#      list, and pixeltw_cut_s42 trained to NaN (INVALID). These rows have no earlier parity run: it runs here first.
 # Evals: valext and valsub, 16 members, u = 50.1, fm_mink_latest.pth, into v4adv_val{ext,sub}_tab (main table);
 # cut arm with the cut sigma_r. Guard-aborted runs are never evaluated. Resumable: finished labels in
 # logs/fm_bracket/done.txt. Never edit this file while it runs (bash reads it as it goes).
@@ -74,9 +78,11 @@ fi
 
 # ---- 2. rival rows -------------------------------------------------------------------------
 # spec: row mode channels form parity_done_list weights_file run_prefix tag_prefix [extra]
+LG=$PWD/logs/fm_g3tr
+# parity_done_list "self": the parity run belongs to this queue (truncated pixel_tw / fss)
 SPECS=("pixel pixel 1,1,1 quantile_mass $L/done.txt $L/weights.txt FMg3 fm_g3_pixel"
-       "pixeltw pixel_tw 1,1,1 quantile_mass $L/done.txt $L/weights.txt FMg3 fm_g3_pixeltw"
-       "fss fss 1,1,1 quantile_mass $L/done.txt $L/weights.txt FMg3 fm_g3_fss"
+       "pixeltwtr pixel_tw 1,1,1 quantile_mass self $LG/weights.txt FMg3 fm_g3_pixeltwtr $TRUNC"
+       "fsstr fss 1,1,1 quantile_mass self $LG/weights.txt FMg3 fm_g3_fsstr $TRUNC"
        "spectralhann spectral_hann 1,1,1 quantile_mass $L/done.txt $L/weights.txt FMg3 fm_g3_spectralhann"
        "areatr energy 1,0,0 quantile_mass_max $LT/done.txt $LT/weights.txt FMtr fm_areatr $TRUNC")
 for arm in full cut; do
@@ -85,14 +91,20 @@ for arm in full cut; do
     plab=${row}_${arm}_s42
     w=$(awk -v m="$row" '$1==m {print $2}' $wfile)
     [ -z "$w" ] && { echo "NO WEIGHT, SKIPPED $plab"; continue; }
-    out=$(grep "^$plab " $pdone | tail -1)
-    [ -z "$out" ] && { echo "PARITY RUN $plab NOT FOUND in $pdone, SKIPPED"; continue; }
-    [[ $out != *ABORT* ]] && { echo "parity run finished, nothing to do: $plab"; continue; }
-    pvb=$(grep -E '^REWARD_VAL_BATCHES' $(dirname $pdone)/configs/$plab.yaml | awk '{print $2}')
-    if [[ $out == *anisotropy* && ${pvb:-20} -lt 100 ]]; then
-      echo "=== $plab aborted on anisotropy at $pvb val batches: rerun at parity"
-      run ${plab}_rerun ${pre}_$plab $mode $w $cw $form $arm 42 ${tpre}_${arm}_s42 $extra
+    if [ $pdone = self ]; then
+      run $plab ${pre}_$plab $mode $w $cw $form $arm 42 ${tpre}_${arm}_s42 $extra
       [ $? -ne 1 ] && continue
+    else
+      out=$(grep "^$plab " $pdone | tail -1)
+      [ -z "$out" ] && { echo "PARITY RUN $plab NOT FOUND in $pdone, SKIPPED"; continue; }
+      [[ $out == *INVALID* ]] && { echo "PARITY RUN $plab INVALID, SKIPPED: $out"; continue; }
+      [[ $out != *ABORT* ]] && { echo "parity run finished, nothing to do: $plab"; continue; }
+      pvb=$(grep -E '^REWARD_VAL_BATCHES' $(dirname $pdone)/configs/$plab.yaml | awk '{print $2}')
+      if [ ${pvb:-20} -lt 100 ]; then
+        echo "=== $plab aborted at $pvb val batches: rerun at parity"
+        run ${plab}_rerun ${pre}_$plab $mode $w $cw $form $arm 42 ${tpre}_${arm}_s42 $extra
+        [ $? -ne 1 ] && continue
+      fi
     fi
     ok=0
     for div in 3 10; do

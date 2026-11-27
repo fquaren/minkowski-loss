@@ -1,0 +1,2 @@
+pixeltwtr 30
+fsstr 2.7

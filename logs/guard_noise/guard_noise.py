@@ -8,7 +8,7 @@ from torch.utils.data import DataLoader
 from src.models.unet import LogSpaceResidualUNet
 from src.data.datasets import DeterministicSRDataset
 from src.trainers.reward_finetune import _make_fm, _load_sigma, load_scaler_val
-from src.evaluation.tail_metrics import directional_anisotropy
+from src.evaluation.tail_metrics import directional_anisotropy, peak_ratio
 
 cfg_path, fmb, bb, out = sys.argv[1:5]
 NB, SEEDS = 100, [42, 43, 44, 45, 46, 47]
@@ -26,7 +26,7 @@ dec = lambda y: torch.relu(torch.expm1(torch.clamp(y, 0.0, 1.0) * mx))
 batches = [b for _, b in zip(range(NB), dl)]
 res = {}
 for s in SEEDS:
-    torch.manual_seed(s); per_batch, per_patch = [], []
+    torch.manual_seed(s); per_batch, per_patch, per_batch_peak = [], [], []
     with torch.no_grad():
         for X, Y, _ in batches:
             X = X.to(dev); mu = backbone(X)
@@ -34,6 +34,9 @@ for s in SEEDS:
                                                    method=c.get("FM_SAMPLER", "heun"), in_channels=1))
             a = f.squeeze(1).cpu().numpy()
             per_batch.append(directional_anisotropy(a)); per_patch += [directional_anisotropy(p) for p in a]
-    res[s] = {"per_batch": per_batch, "per_patch": per_patch}
-    print(s, {n: round(float(np.nanmean(per_batch[:n])), 3) for n in (8, 20, 50, 100)}, flush=True)
+            # peak guard as the trainer: median over batches of the per-batch median peak ratio
+            per_batch_peak.append(float(np.nanmedian(peak_ratio(a, dec(Y.to(dev)[:, 0:1]).squeeze(1).cpu().numpy()))))
+    res[s] = {"per_batch": per_batch, "per_patch": per_patch, "per_batch_peak": per_batch_peak}
+    print(s, {n: round(float(np.nanmean(per_batch[:n])), 3) for n in (8, 20, 50, 100)},
+          "peak", {n: round(float(np.nanmedian(per_batch_peak[:n])), 3) for n in (20, 100)}, flush=True)
 json.dump(res, open(out, "w"))

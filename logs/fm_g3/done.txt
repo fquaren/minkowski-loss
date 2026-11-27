@@ -4,3 +4,6 @@ pixel_full_s42 ABORT runs/sr_fm_minkowski/FMg3_pixel_full_s42_20261125_152745 1e
 pixeltw_full_s42 ABORT runs/sr_fm_minkowski/FMg3_pixeltw_full_s42_20261125_184735 30 epochs=3  anisotropy 2.294 > 1.850 
 fss_full_s42 ABORT runs/sr_fm_minkowski/FMg3_fss_full_s42_20261125_220738 3.1 epochs=1  peak ratio 1.956 > 1.150 
 spectralhann_full_s42 ABORT runs/sr_fm_minkowski/FMg3_spectralhann_full_s42_20261125_231933 1.7e+02 epochs=3  anisotropy 1.978 > 1.850 
+pixel_cut_s42 ABORT runs/sr_fm_minkowski/FMg3_pixel_cut_s42_20261126_023922 1e+02 epochs=8  peak ratio 1.228 > 1.173 
+pixeltw_cut_s42 runs/sr_fm_minkowski/FMg3_pixeltw_cut_s42_20261126_113003 30 epochs=10 INVALID_nan_from_step45_2026-11-27
+fss_cut_s42 ABORT runs/sr_fm_minkowski/FMg3_fss_cut_s42_20261127_012814 3.1 epochs=1  peak ratio 1.284 > 1.173 
