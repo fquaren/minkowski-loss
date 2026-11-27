@@ -1242,6 +1242,18 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
       (inference): the maximum over a patch keeps the tail index of the pixel values, so point-scale xi transfers;
       CombiPrecip's xi > 0.1 at 1,089 km2 is consistent. The gauges are independent of the radar archive and of the
       withheld extremes.
+      *Launched 2026-11-27 12:29 on node40 (researcher: "queue both on node40").* `logs/node40/launch_eta.sh` (main
+      checkout, code b4a8e71): five cells through `node40_r4_cell.sh` (new env `R4_EXTRA` for the eta keys), w 1.9e-6,
+      seed 42, 25 epochs from the arm's MSE s42 checkpoint (`INIT_CHECKPOINT`), MINKOWSKI_WARMUP_EPOCHS 0, pool = full
+      list, subpool 16,384, refresh 500. GPU 0: `eta_xi0.2_cut_s42` (`UNet_Ana_20261127_122945`), then `eta_xi0.1_cut_s42`;
+      GPU 1: `eta_gpd_full_s42` (`UNet_Ana_20261127_123055`), then `eta_xi0.3_cut_s42`, then `eta_oracle_cut_s42`
+      (empirical full-list nu0). Startup verified: cut `nu0 gpd-trunc@50.1 (xi cap 0.2 binding) xi=0.200 sigma=12.3`,
+      full `nu0 gpd xi=0.230 sigma=14.3`, `w_max=1.9e-06 (from command line)` (the bar's `w=0.0000` is 4-decimal
+      rounding), init from the right checkpoint, tail set 410 / 16,384, refresh 53 s. ~1.6 it/s with node40 fully
+      loaded, so ~2 h per epoch and ~50 h per run: GPU 0 done ~12-01, GPU 1 ~12-03. Each cell evaluates on val
+      (`v4adv_val`); the main table also needs valext/valsub (`tab_evals.py` DET rows to add).
+      **Budget note:** each eta run is ERM (25 epochs, the init checkpoint) plus 25 eta epochs, twice the other rows'
+      budget; this follows their protocol (ERM pre-training, then the tail term) and was the plan's ~46 h per run.
 
 **G3. FM rows (node32 GPU 1; after the cut FM base)**
 - [ ] Both arms: pixel energy, weighted pixel energy, fss, windowed spectral (+ the existing control, Minkowski
@@ -1301,6 +1313,14 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
         rerun at parity with 100 first** (this includes areatr, both arms); an abort at 100 batches goes to the bracket.
       Queue revised and relaunched 2026-11-27 11:23 (same file and logs; it was only waiting). Main table: tw-pixel ES
       and FSS rows now read `fm_g3_pixeltwtr@s42` and `fm_g3_fsstr@s42`.
+      *2026-11-27 12:30: units shared with node40 (researcher: FM bracket units on node40 too).* The queue now works in
+      units (ctl:full, row:arm) claimed by an atomic mkdir in `logs/fm_bracket/claims/` before the first fine-tune;
+      node32 (waits for FM_TRUNC_QUEUE_DONE, log `queue.log`) goes front to back, node40 GPUs 2 and 3
+      (`NODE40_GPU=2|3 BRACKET_REVERSE=1`, logs `queue_node40_gpu{2,3}.log`, CPUs 0-5, nice 10) start at once and go back
+      to front. Dry run with three concurrent instances: no unit ran twice. FM on a node40 V100 runs ~28-30 s per step
+      (node32: 7.7), so a completed fine-tune takes ~2.5 days there with its evals; aborts are cheap. Started: GPU 2
+      `areatr_cut_s42_rerun` (w 28, 100 val batches; baseline 1.251 / 0.902 as on node32), GPU 3 `fsstr_cut_s42`
+      (w 2.7, 13 levels to 31.7). Both with config sigma_r 0.01215.
 - [ ] **Main table on validation (DECISIONS §47, 2026-11-23).** Scores: FM member averages, q50/q90 patch-maximum
       ratios for RL, FAR, twCRPS per observed tail pixel + CRPS. Re-evals of every table row (U-Net: MSE s42-44, MSE+QM,
       wMSE, quantile, FSS, spectral Hann 0.051, area, Minkowski s42-44, random drop; FM: clean, control and Minkowski

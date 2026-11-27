@@ -4,7 +4,8 @@
 #   node40_r4_cell.sh <gpu 0-3> <label> <arm cut|full|randdrop> <weight|mink_trunc|area_trunc> <seed> [channels] [u_max]
 # A named weight is read from the R4 parity audit's weights.json, waiting for it if the audits are still running.
 # R4_LOSS=<name> in the environment trains another STRUCTURAL_LOSS (default minkowski), e.g. a spectral bracket run;
-# R4_SPECTRAL_WINDOW=hann sets SPECTRAL_WINDOW (Baselines v2).
+# R4_SPECTRAL_WINDOW=hann sets SPECTRAL_WINDOW (Baselines v2). R4_EXTRA="KEY=VALUE ..." sets further config entries
+# (values parsed as YAML), e.g. the eta keys (G2 eta baseline).
 # Run detached:  setsid nohup scripts/hpc/node40_r4_cell.sh ... > logs/node40/cell_<label>.log 2>&1 < /dev/null &
 set -uo pipefail
 cd "$(dirname "$0")/../.."
@@ -47,6 +48,9 @@ c["TRAIN_METADATA_FILE"] = train
 c["MINKOWSKI_FORM"] = "threshold"
 c["MINKOWSKI_CHANNEL_WEIGHTS"] = [float(x) for x in cw.split(",")]
 c["MINKOWSKI_MAX_THRESHOLD"] = None if umax == "none" else float(umax)
+for kv in os.environ.get("R4_EXTRA", "").split():      # extra KEY=VALUE config entries (e.g. the eta keys)
+    k, v = kv.split("=", 1)
+    c[k] = yaml.safe_load(v)
 yaml.safe_dump(c, open(out, "w"), sort_keys=False)
 PY
 echo "=== train $LAB: w $WT, list $(basename $LIST), seed $SEED, channels $CW, u_max $UMAX $(date)"
