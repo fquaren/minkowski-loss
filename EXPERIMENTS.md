@@ -1366,6 +1366,33 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
         control, minktr +3%). valsub mixed: exc 0.286 vs 0.203-0.267, FAR 0.522 vs 0.625-0.653, twCRPS 20.46 vs
         20.00-20.43 (minktr better). Guards fine (anisotropy 1.34). Look at its panels before citing it; seeds
         43 / 44 are the next step if it holds (G3 rule: seeds for a rival outside the seed spread).
+      - *Energy or weights?* `pixel` and `pixel_tw` are the same fair pixel energy score (CRPS), without and with the
+        chaining function v, both at gradient parity: pixel inactive, pixel_tw active, so the weights carry the
+        effect (one seed each; untested alternative: pixel's parity weight too small, a ~10x run separates them).
+        Literature (opened 2026-12-01): Wessel et al., MWR 2025, arXiv:2407.15900 (EMOS, CRPS vs twCRPS training,
+        body-tail trade-off); Hakvoort et al., arXiv:2503.07374 (CNN, tuned weight, extremes up without significant
+        bulk loss); Allen, Ginsbourger & Ziegel, arXiv:2202.12732 (twCRPS is a kernel score, weighted energy score;
+        outcome weighting is improper; the reference for `pixel_tw`); **Wessel, Schillinger, Kwasniok & Allen,
+        arXiv:2506.13687** (closest precedent: a sample-based conditional generative model, CRPS pre-trained then
+        fine-tuned with CRPS + gamma twCRPS, indicator weight at ~q0.975, against the same model on CRPS alone,
+        100 copies each: +49% tail-miscalibration skill at gamma 5, body-tail trade-off; univariate station wind).
+        Checked and not a precedent: arXiv:2610.26486 (twCRPS for evaluation only), FGN 2506.10772, AIFS-CRPS
+        2412.15832, Pacchiardi et al. 2112.08217, EnScale 2509.26258 (unweighted CRPS / energy losses). Not opened:
+        HRRRCast 2610.36186 loss form, Harris et al. 2204.02028 CRPS ablation. Gap as of 2026-12-01: no spatial
+        generative precipitation model trained or fine-tuned with a twCRPS / weighted energy score, and no CRPS vs
+        twCRPS ablation inside one; about a dozen searches, forward citations of 2506.13687 not checked.
+      *Follow-up queue, node32, launched 2026-12-01 11:28 (researcher: gamed rows in the table at the parity-weight
+      checkpoint at abort; schedule the rest).* fm-r4 `scripts/hpc/run_fm_followup_queue.sh` (PID 993994, log
+      `logs/fm_followup/queue.log`, done list `logs/fm_followup/done.txt`), waits for the bracket queue (PID 741207,
+      `pixeltwtr_full_s42`). Order: (1) evals of the four gamed parity checkpoints (`fm_areatr_{cut,full}_s42`,
+      `fm_g3_fsstr_{cut,full}_s42`, `fm_mink_latest.pth` at abort), `GAMED.txt` in each eval dir once the bracket
+      done list says GAMED_AT_ALL_WEIGHTS; (2) FM clean + QM per arm: histograms on the U-Net QM subsets (rtx6000
+      `logs/node40/qm/fit_{full,cut}.txt`, M = 1), fit, evals `fm_clean_qm_{full,cut}` with `--qm`; (3)
+      `pixeltwtr_cut_s43`, `_s44` (w 30, config identical to s42 apart from the name). Checks: `bash -n`, the s43
+      config diffed against s42's. Panels for pixeltwtr cut not made yet.
+      *node40 GPU 1, launched 11:28:* `logs/node40/after_eta_tab.sh` (PID 1535976 on node40) waits for
+      `ROUND_DONE gpu 1` (after eta_oracle), then `tab_evals.py 0 1` through `node40_run.sh` (eta rows incl.
+      `eta_oracle_s42_cut`, `UNet_Ana_20261130_223431`, into `_tab`).
 - [ ] **Main table on validation (DECISIONS §47, 2026-11-23).** Scores: FM member averages, q50/q90 patch-maximum
       ratios for RL, FAR, twCRPS per observed tail pixel + CRPS. Re-evals of every table row (U-Net: MSE s42-44, MSE+QM,
       wMSE, quantile, FSS, spectral Hann 0.051, area, Minkowski s42-44, random drop; FM: clean, control and Minkowski

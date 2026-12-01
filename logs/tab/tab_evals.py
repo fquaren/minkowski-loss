@@ -45,8 +45,9 @@ DET = {  # label: (full run, cut run)
     "mink_s42": ("UNet_Ana_20261105_150601", "UNet_Ana_20261105_150429"),
     "mink_s43": ("UNet_Ana_20261109_125433", "UNet_Ana_20261107_150954"),
     "mink_s44": ("UNet_Ana_20261111_170644", "UNet_Ana_20261111_152845"),
-    # eta baseline (EXPERIMENTS G2): one arm each; None = no run. Add eta_oracle only after its cell is done,
-    # since unet_latest.pth exists while it trains.
+    # eta baseline (EXPERIMENTS G2): one arm each; None = no run. eta_oracle's unet_latest.pth exists while it
+    # trains, so run this script only after `ROUND_DONE gpu 1` in logs/node40/round_eta_gpu1.log.
+    "eta_oracle_s42": (None, "UNet_Ana_20261130_223431"),
     "eta_xi0.1_s42": (None, "UNet_Ana_20261129_004303"),
     "eta_xi0.2_s42": (None, "UNet_Ana_20261127_122945"),
     "eta_xi0.3_s42": (None, "UNet_Ana_20261129_101543"),
