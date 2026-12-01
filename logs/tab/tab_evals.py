@@ -3,6 +3,9 @@ v4adv_val{ext,sub}_tab (the old ones are left as they are). FM rows score all 16
 cut backbone's sigma_r (logs/tab/configs). Shard i of n takes every n-th job; finished jobs are skipped, so the
 script can be rerun to pick up runs that finish later (s44 cut, G3). Launch per GPU through node40_run.sh:
     scripts/hpc/node40_run.sh <gpu> tab<i> logs/tab/tab_evals.py <i> <n>
+Two-statistics re-evals (EXPERIMENTS G4, 2026-12-01): `tab_evals.py 0 1 _ts` writes v4adv_val{ext,sub}_tab_ts for
+every row already in _tab whose arrays lack the ts_* arrays (rows evaluated after 43b4909 have them), skipping
+INVALID rows; jobs are claimed by mkdir in <out>/.claims, so any number of GPUs can run it at once.
 """
 import os
 import subprocess
@@ -66,13 +69,20 @@ for s in (43, 44):
         FM[f"fm_{m}_s{s}"] = (fm_run(f"FMr4_{m}_full_s{s}"), fm_run(f"FMr4_{m}_cut_s{s}"))
 
 
-def done_training(ck):       # an R4 fine-tune is finished when the queue has written its label to done.txt
+# FM rows evaluated by the trunc / bracket queues into _tab (listed for the _ts re-evals): tag -> (checkpoint, arm)
+EXTRA = {f"fm_minktr_{a}_s{s}": (fm_run(f"FMtr_minktr_{a}_s{s}"), a) for a in ("full", "cut") for s in (42, 43, 44)}
+EXTRA.update({f"fm_g3_pixel_{a}_s42": (fm_run(f"FMg3_pixel_{a}_s42"), a) for a in ("full", "cut")})
+EXTRA["fm_g3_pixeltwtr_cut_s42"] = (fm_run("FMg3_pixeltwtr_cut_s42"), "cut")
+DONE_LISTS = [f"{ROOT}/logs/{q}/done.txt" for q in ("fm_r4", "fm_trunc", "fm_bracket")]
+
+
+def done_training(ck):       # an R4 fine-tune is finished when a queue has written its run to a done list
     if ck is None or not os.path.isfile(ck):
         return False
     if not ck.startswith(FMR):
         return True
     run = os.path.basename(os.path.dirname(ck))
-    return any(run in line for line in open(f"{ROOT}/logs/fm_r4/done.txt"))
+    return any(run in line and "ABORT" not in line for f in DONE_LISTS for line in open(f))
 
 
 jobs = []   # (label, subset, args); FM first, so the long jobs spread over the shards
@@ -83,6 +93,12 @@ for lab, (f, c) in FM.items():
                    else f"{W}/configs/config_v4_adv_fm_eval{sub}.yaml")
             jobs.append((f"{lab}_{arm}", sub, ck, [cfg, "--model", "fm", "--fm_checkpoint", ck, "--backbone", bb,
                                                     "--ensemble", "16"]))
+for lab, (ck, arm) in EXTRA.items():
+    bb = BB_CUT if arm == "cut" else BB_FULL
+    for sub in ("ext", "sub"):
+        cfg = (f"{ROOT}/logs/tab/configs/config_v4_adv_fm_eval{sub}_cut.yaml" if arm == "cut"
+               else f"{W}/configs/config_v4_adv_fm_eval{sub}.yaml")
+        jobs.append((lab, sub, ck, [cfg, "--model", "fm", "--fm_checkpoint", ck, "--backbone", bb, "--ensemble", "16"]))
 for lab, (f, c) in DET.items():
     for arm, run in (("full", f), ("cut", c)):
         if run is None:
@@ -98,6 +114,17 @@ for sub in ("ext", "sub"):
     jobs.append(("mse_randdrop_s42", sub, unet("UNet_Ana_20261107_151025"), a))
 
 shard, nshards = int(sys.argv[1]), int(sys.argv[2])
+suffix = sys.argv[3] if len(sys.argv) > 3 else ""
+
+
+def needs_ts(lab, sub):      # _ts mode: the row is in _tab, valid, and its arrays predate the two statistics
+    d = f"{OUTE}/v4adv_val{sub}_tab/{lab}"
+    if not os.path.isfile(f"{d}/extremes_summary.yaml") or os.path.isfile(f"{d}/INVALID.txt"):
+        return False
+    import numpy as np
+    with np.load(f"{d}/extremes_arrays.npz") as z:
+        return "ts_cover_pred" not in z.files
+
 # longest-first greedy split by a rough cost (16 members, 4x the patches on valsub), the same in every shard
 cost = lambda j: (16 if "--ensemble" in j[3] else 1) * (4 if j[1] == "sub" else 1)
 load, mine = [0] * nshards, []
@@ -107,13 +134,22 @@ for j in sorted(jobs, key=cost, reverse=True):
         mine.append(j)
 env = dict(os.environ, PYTHONPATH=ROOT)
 for lab, sub, ck, a in mine:
-    out = f"{OUTE}/v4adv_val{sub}_tab"
+    out = f"{OUTE}/v4adv_val{sub}_tab{suffix}"
     if os.path.isfile(f"{out}/{lab}/extremes_summary.yaml"):
         print(f"exists, skipping {lab} {sub}", flush=True)
         continue
     if not done_training(ck):
         print(f"not trained yet, skipping {lab} {sub}", flush=True)
         continue
+    if suffix:
+        if not needs_ts(lab, sub):
+            continue
+        os.makedirs(f"{out}/.claims", exist_ok=True)
+        try:
+            os.mkdir(f"{out}/.claims/{lab}")
+        except FileExistsError:
+            print(f"claimed elsewhere, skipping {lab} {sub}", flush=True)
+            continue
     print(f"=== {lab} {sub} {ck}", flush=True)
     r = subprocess.run([sys.executable, "-u", f"{ROOT}/scripts/evaluate/eval_extremes.py", *a, "--split", "val",
                         "--pot_threshold", "50.1", "--tag", lab, "--output_dir", out], cwd=ROOT, env=env)

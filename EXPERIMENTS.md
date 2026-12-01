@@ -895,6 +895,15 @@ Rungs R0-R6 and the reasons are in DECISIONS §43. Each item: step -> verify.
 - [ ] B3. CombiPrecip: request the hourly reanalysis (CPCH) archive for the event days 2020-2026 via the MeteoSwiss
       contact form; meanwhile check the licence of the Swiss Data Cube copy. Ask about the `TI*` stations
       (20 of 92 not in open data).
+      *Noted 2026-12-01: MeteoSwiss is releasing it openly through MLCast* (mlcast-community/mlcast-datasets#53,
+      repo `mlcast-community/mlcast-dataset-MCH-rad4alp`, maintainer Daniel Wolfensberger). Products RZC, CPC60
+      (= CombiPrecip hourly, mm) and CPC5, 1 km, EPSG:2056, 2016-2026, CC BY 4.0, zarr on EWC under
+      `mlcast-source-datasets/.../CH-rad4alp/v1.0.0/`. Not uploaded yet (EWC storage/incident). When it lands, it
+      replaces the request above. Use: OPERA v4 vs CPC60 on the Swiss tiles, same pixel-hours (as RADKLIM over DE),
+      to test the A1 Alpine heaviness above 30 mm (n = 23 gauge pairs), and as the structural reference over CH.
+      Caveats: not independent of SwissMetNet (CPC is kriged on those gauges) nor of OPERA's Swiss radars, so it
+      counts as one confirmation with the gauges, not two; check the hour-stamp convention against ACRR H-45..H;
+      remap conservatively to 2 km via `src.data.geo`.
 - [x] B4. Storm Sabine (`_id` 1): 15 of 96 tile-hours, max 0.015 mm. *Explained 2026-11-04: not a screen failure.*
       The MCH window (2020-02-07 23:00 .. 02-09 23:00 UTC) is the wind phase; the CH tiles are dry in the hourly
       scan (mostly < 1 mm, at most 6.3 mm). The front's rain arrives on 02-10, after the window. The lists sample
@@ -1534,6 +1543,23 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
       over the sum of all pixels. Their distributions (pred vs target) at thresholds above the cut for every table
       row and both arms, from the stored eval arrays (no re-eval if the arrays hold the fields; else add to
       `eval_extremes.py`). -> verify: known answer (prediction = target gives identical distributions).
+      *Implemented 2026-12-01 (researcher: "implement the two-statistics eval now").* The stored arrays do not hold
+      the fields, so `eval_extremes.py` computes them (`threshold_stats` in `src/evaluation/tail_metrics.py`, commit
+      43b4909 in fm-r4 and main): m(t) and c(t) per field and per member at the physical grid plus 125 and 198 mm/h
+      (levels at or above the cut: 50.1, 79, 125, 198), arrays `ts_levels`, `ts_cmean_{pred,obs}` ([M,N,K] for the
+      prediction), `ts_cover_{pred,obs}`. m(t) is NaN where no pixel reaches t, c(t) NaN for a dry field.
+      Checks: `tests/test_threshold_stats.py` (4 known answers incl. prediction = target; fail before with ImportError,
+      pass after); smoke on 2 batches (U-Net and FM M = 2): obs arrays identical across models, m_obs(50.1) finite
+      exactly where `n_exc_obs` > 0, c monotone in t. Every eval from now on has them (follow-up queue, bracket,
+      eta rows). Older rows: `logs/tab/tab_evals.py 0 1 _ts` re-evaluates every valid `_tab` row whose arrays lack
+      them into `v4adv_val{ext,sub}_tab_ts` (92 jobs: 21 FM rows, 25 U-Net rows, both subsets; INVALID rows and
+      rows not yet tabled skipped; jobs claimed by mkdir in `<out>/.claims`). The `_tab` summaries stay the table;
+      `_ts` dirs are only read for the ts arrays. Waiters (launched 2026-12-01 ~12:10): node40 GPUs 0 / 2 / 3 after
+      their bracket instance ends, GPU 1 after the eta tab evals (`logs/node40/after_for_ts.sh`, logs
+      `after_for_ts_gpu<g>.log`); node32 after the follow-up queue (`logs/tab/after_followup_ts.sh`). Analysis:
+      `scripts/analysis/two_stats.py` -> `radar-day-exclusion/eval_results/tables/two_stats_val{ext,sub}.md`, per row
+      at 50.1 / 79 / 125 / 198: ratio of medians of m (pred / obs, members pooled, patches where defined) and ratio
+      of means of c. Known answer on the smoke arrays: prediction = target gives 1.00 at every level.
 
 **G5. Contingency: an FGN-style CRPS-trained generator (only if time remains or a reviewer asks)**
 - [ ] Noise-conditioned residual U-Net on the same backbone, trained with the fair ensemble CRPS per pixel (M = 2-4
