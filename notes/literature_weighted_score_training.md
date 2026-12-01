@@ -18,12 +18,14 @@ How sure we are, by part:
   version and the ablation inside it.
 - *No precedent for spatial generative precipitation.* Our own search result, not a proven absence. About 35
   searches and page opens over two passes (2026-12-01): arXiv, publisher pages, the citations of Allen et al. 2022 and Wessel et
-  al. 2025 that the searches surfaced, and the CRPS-trained weather generators. **Not done:** a forward-citation
-  check of arXiv:2506.13687 and of Allen, Ginsbourger & Ziegel on Google Scholar, and any search of conference
-  proceedings (NeurIPS / ICLR climate workshops, EGU / AMS abstracts). Workshop papers and abstracts are the most
-  likely place for a missed precedent, because they are poorly indexed and the idea follows naturally from
-  2506.13687 (June 2025). I would put the chance that a close precedent exists somewhere at "plausible, not
-  likely". This is a judgement, not a measurement.
+  al. 2025 that the searches surfaced, and the CRPS-trained weather generators. Forward citations of
+  arXiv:2506.13687 checked 2026-12-01 (below): none is a precedent. **Not done:** forward citations of Allen,
+  Ginsbourger & Ziegel (heavily cited, the larger check), Google Scholar itself (it indexes theses and workshop
+  papers the two APIs miss), and conference proceedings (NeurIPS / ICLR climate workshops, EGU / AMS abstracts).
+  Workshop papers and abstracts are the most likely place for a missed precedent, because they are poorly indexed
+  and the idea follows naturally from 2506.13687 (June 2025). I would put the chance that a close precedent exists
+  somewhere at "plausible, not likely"; the forward-citation result lowers it a little. This is a judgement, not a
+  measurement.
 - *Where a missed paper would most likely sit:* (a) CRPS-trained precipitation generators that added an intensity
   weight (cGAN post-processing, Harris et al. lineage; nowcasting with importance sampling); (b) diffusion or
   flow-matching fine-tuning with scoring-rule rewards (RMMD-style), since that literature is from 2026 and moving
@@ -90,3 +92,29 @@ Not opened or not resolvable from the abstract (**unverified**; check before cla
 - Their body-tail trade-off shows up here as +8% member MAE for pixel_tw cut against +3% for Minkowski-truncated.
 - An untested alternative: pixel's parity weight was too small to matter rather than the weights being decisive.
   A pixel run at ~10x parity would separate the two.
+
+## Forward citations of arXiv:2506.13687 (checked 2026-12-01)
+
+Sources: OpenAlex (9 citing works) and the Semantic Scholar API (8), the same set apart from one each. Google
+Scholar was not queried (it blocks automated access). Screened by opening each arXiv page (abstract, HTML where the
+abstract did not settle it):
+
+- **EnScale**, Schillinger, Samarin, Shen, Knutti & Meinshausen, arXiv:2509.26258 (JAMES 2026,
+  doi:10.1029/2025MS005593): multivariate generative downscaling (tas, pr, sfcWind, rsds) trained with the plain
+  energy score. "EnScale-t" is the temporally consistent variant, not a tail-weighted one (the earlier search
+  snippet suggesting otherwise was wrong). The paper names weighted proper scoring rules as losses for extremes as
+  future work (wording from a model summary of the HTML, not checked verbatim), and notes that for extremes the
+  method "seems to partly emulate the pooled distribution". So the group closest to this idea has flagged it as open.
+- Loer, Schillinger & Sippel, arXiv:2606.02550: engression autoencoders on CESM2 temperature, unweighted energy
+  score.
+- Wessel & Allen, arXiv:2610.10076: post-hoc recalibration for outcome regions, not a training loss.
+- Wessel, Spuler, Ferro, Kretschmer & Sippel, arXiv:2610.20519: evaluation of probabilistic AI models on heat
+  extremes, no training (abstract only).
+- Laajil et al. arXiv:2601.22895 and Desobry et al. arXiv:2510.21273: pre-rank calibration penalties, no weather,
+  no tail weighting.
+- Schwarzer & Niekum arXiv:2605.15134: fine-tuning language-model agents for forecastable tail risk.
+- arXiv:2603.08206 (distributional regression with tabular foundation models, evaluated with proper scores): title
+  only, not opened; tabular, so not a candidate.
+
+Verdict: no citing work trains a model, generative or not, on a weighted score for precipitation or for spatial
+fields. The gap stands as stated above.
