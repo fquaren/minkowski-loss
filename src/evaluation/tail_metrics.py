@@ -243,3 +243,24 @@ def peak_ratio(pred: np.ndarray, obs: np.ndarray) -> np.ndarray:
     with np.errstate(divide="ignore", invalid="ignore"):
         r = np.where(o > 1e-6, p / o, np.nan)
     return r
+
+def threshold_stats(x: np.ndarray, levels) -> tuple[np.ndarray, np.ndarray]:
+    """Per-field conditional mean m(t) and magnitude-weighted coverage c(t) (Chang & Sapsis 2026, SI eqs. 12-13).
+
+    m(t) = mean of the pixels >= t; c(t) = sum of the pixels >= t over the sum of all pixels. No loss enforces
+    either, so they test whether a model that reaches the right exceedance counts also puts the right mass there.
+    x: [..., H, W] in mm/h; returns (m, c), each [..., K] for K levels. m is NaN where no pixel reaches t
+    (the count is the exceedance column's job); c is NaN for an all-dry field.
+    """
+    x = np.asarray(x, dtype=np.float64)
+    tot = x.sum(axis=(-2, -1))
+    m = np.full(x.shape[:-2] + (len(levels),), np.nan)
+    c = np.full_like(m, np.nan)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        for k, t in enumerate(levels):
+            mask = x >= t
+            n = mask.sum(axis=(-2, -1))
+            s = np.where(mask, x, 0.0).sum(axis=(-2, -1))
+            m[..., k] = np.where(n > 0, s / n, np.nan)
+            c[..., k] = np.where(tot > 0, s / tot, np.nan)
+    return m, c

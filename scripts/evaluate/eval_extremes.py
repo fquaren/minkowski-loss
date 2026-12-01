@@ -47,7 +47,7 @@ from src.evaluation.extreme_metrics import sal, crps_ensemble
 from src.evaluation.conditioning import case_scores, member_case_scores, twcrps_ensemble
 from src.evaluation.day_block import DayRecord, parse_leave_out, processing_days
 from src.evaluation.tail_metrics import (
-    FSSAccumulator, POTAccumulator, gpd_comparison, directional_anisotropy, peak_ratio,
+    FSSAccumulator, POTAccumulator, gpd_comparison, directional_anisotropy, peak_ratio, threshold_stats,
 )
 
 _META = {"test": "TEST_METADATA_FILE", "validation": "VAL_METADATA_FILE",
@@ -208,6 +208,10 @@ def main():
     mpmax_i, mnexc_i, mmae_i, emae_i, fss_m, maniso = [], [], [], [], None, None
     gamma_hat, gamma_tgt = [], []   # per-patch functionals, as eval_backbone.py saves them
     rapsd_p = rapsd_o = None
+    # m(t), c(t) per field (G4, Chang & Sapsis SI eqs. 12-13): the threshold grid continued two steps above its
+    # top (ratio ~1.58), so the levels above the 50.1 cut are 50.1, 79, 125, 198
+    ts_levels = [float(u) for u in u_phys] + [125.0, 198.0]
+    ts_mp_i, ts_cp_i, ts_mo_i, ts_co_i = [], [], [], []
 
     with torch.no_grad():
         for bi, (X, Y, Ygamma) in enumerate(tqdm(loader, desc=f"extremes[{tag}]")):
@@ -278,6 +282,11 @@ def main():
             if fss_m is None:
                 fss_m = [FSSAccumulator([pot_u], [11]) for _ in mem_np]
                 maniso = [[] for _ in mem_np]
+            ts_b = [threshold_stats(mem_np[m], ts_levels) for m in range(len(mem_np))]   # per member: memory
+            ts_mp_i.append(np.stack([b[0] for b in ts_b]).astype(np.float32))
+            ts_cp_i.append(np.stack([b[1] for b in ts_b]).astype(np.float32))
+            mo, co = threshold_stats(tt, ts_levels)
+            ts_mo_i.append(mo.astype(np.float32)); ts_co_i.append(co.astype(np.float32))
             for m in range(len(mem_np)):
                 fss_m[m].update(mem_np[m], tt)
                 maniso[m].append(directional_anisotropy(mem_np[m]))
@@ -391,7 +400,10 @@ def main():
                         gpd_obs=np.array([fit_o["xi"], fit_o["sigma"], fit_o["rate"]]),
                         pot_threshold=np.float32(pot_u),
                         gamma_hat=np.concatenate(gamma_hat), gamma_target=np.concatenate(gamma_tgt),
-                        thresholds=np.asarray(u_phys, dtype=np.float32))
+                        thresholds=np.asarray(u_phys, dtype=np.float32),
+                        ts_levels=np.asarray(ts_levels, dtype=np.float32),
+                        ts_cmean_pred=np.concatenate(ts_mp_i, 1), ts_cover_pred=np.concatenate(ts_cp_i, 1),
+                        ts_cmean_obs=np.concatenate(ts_mo_i), ts_cover_obs=np.concatenate(ts_co_i))
     print(yaml.safe_dump(summary, sort_keys=False))
 
 
