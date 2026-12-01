@@ -17,9 +17,15 @@ BB_FULL = f"{W}/runs/sr_analytical/UNet_Ana_20261021_211732/unet_latest.pth"
 BB_CUT = f"{R}/runs/sr_analytical/UNet_Ana_20261105_142458/unet_latest.pth"
 
 
+MAIN = "/work/fquareng/ch2/minkowski-loss"   # the eta runs (node40 cells) train in the main checkout
+
+
 def unet(run):
-    ck = f"{R}/runs/sr_analytical/{run}/unet_latest.pth"
-    return ck if os.path.isfile(ck) else f"{W}/runs/sr_analytical/{run}/unet_latest.pth"
+    for d in (R, MAIN):
+        ck = f"{d}/runs/sr_analytical/{run}/unet_latest.pth"
+        if os.path.isfile(ck):
+            return ck
+    return f"{W}/runs/sr_analytical/{run}/unet_latest.pth"
 
 
 def fm_run(prefix):          # latest run dir of an R4 fine-tune label, or None
@@ -39,6 +45,12 @@ DET = {  # label: (full run, cut run)
     "mink_s42": ("UNet_Ana_20261105_150601", "UNet_Ana_20261105_150429"),
     "mink_s43": ("UNet_Ana_20261109_125433", "UNet_Ana_20261107_150954"),
     "mink_s44": ("UNet_Ana_20261111_170644", "UNet_Ana_20261111_152845"),
+    # eta baseline (EXPERIMENTS G2): one arm each; None = no run. Add eta_oracle only after its cell is done,
+    # since unet_latest.pth exists while it trains.
+    "eta_xi0.1_s42": (None, "UNet_Ana_20261129_004303"),
+    "eta_xi0.2_s42": (None, "UNet_Ana_20261127_122945"),
+    "eta_xi0.3_s42": (None, "UNet_Ana_20261129_101543"),
+    "eta_gpd_s42": ("UNet_Ana_20261127_123055", None),
 }
 FM = {  # label: (full checkpoint, cut checkpoint)
     "fm_clean": (f"{W}/runs/sr_flow_matching/Extremes_20261026_092630/fm_best.pth",
@@ -72,6 +84,8 @@ for lab, (f, c) in FM.items():
                                                     "--ensemble", "16"]))
 for lab, (f, c) in DET.items():
     for arm, run in (("full", f), ("cut", c)):
+        if run is None:
+            continue
         for sub in ("ext", "sub"):
             a = [f"{W}/configs/config_v4_adv_fm_eval{sub}.yaml", "--model", "backbone", "--checkpoint", unet(run)]
             jobs.append((f"{lab}_{arm}", sub, unet(run), a))

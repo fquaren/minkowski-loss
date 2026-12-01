@@ -1254,6 +1254,33 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
       (`v4adv_val`); the main table also needs valext/valsub (`tab_evals.py` DET rows to add).
       **Budget note:** each eta run is ERM (25 epochs, the init checkpoint) plus 25 eta epochs, twice the other rows'
       budget; this follows their protocol (ERM pre-training, then the tail term) and was the plan's ~46 h per run.
+      *Results 2026-12-01 (4 of 5 cells; `v4adv_val`, u 50.1, gpd_xi_obs 0.183 in every row; radar-day-exclusion
+      `eval_results/{extremes,backbone}/v4adv_val/`).* Runs: xi0.2 cut early-stopped Sat 23:37, gpd full epoch 24
+      (Sun 09:10), xi0.1 cut epoch 19 (Mon 11:53, `UNet_Ana_20261129_004303`), xi0.3 cut epoch 19 (Mon 21:26,
+      `UNet_Ana_20261129_101543`); oracle cut running on GPU 1 (epoch 7/25 on 12-01 11:00). Shared fields only (the
+      r4 rows predate the `table` block, so no FAR / q50 / q90 / twCRPS for them):
+      | row | MAE | aniso | exc. ratio | hit | FSS@50.1 w11 | RL bias |
+      | MSE cut s42 (init) / s43 / s44 | 0.0445 / 0.0439 / 0.0439 | 2.32 / 1.98 / 1.90 | 0.072 / 0.055 / 0.048 | 0.022 / 0.014 / 0.021 | 0.276 / 0.214 / 0.227 | 0.393 / 0.395 / 0.549 |
+      | Minkowski cut s42 | 0.0465 | 0.52 | 0.165 | 0.289 | 0.389 | 0.380 |
+      | eta xi 0.1 / 0.2 / 0.3 cut | 0.0440 / 0.0441 / 0.0442 | 2.06 / 2.05 / 2.10 | 0.180 / 0.195 / 0.454 | 0.329 / 0.358 / 0.451 | 0.316 / 0.270 / 0.503 | 0.422 / 0.325 / 0.061 |
+      | MSE full s42 / s43 / s44 | 0.0440 / 0.0438 / 0.0438 | 2.30 / 2.12 / 2.07 | 0.096 / 0.087 / 0.073 | 0.042 / 0.031 / 0.025 | 0.325 / 0.295 / 0.270 | 0.307 / 0.171 / 0.292 |
+      | Minkowski full s42 | 0.0457 | 0.52 | 0.150 | 0.216 | 0.398 | 0.431 |
+      | eta gpd full | 0.0440 | 1.93 | 0.249 | 0.397 | 0.372 | 0.106 |
+      Readings:
+      - *Activity rule does not apply:* MAE is flat against the init (0.0445 -> 0.0440 cut), yet exceedance and hit
+        move 3-15x. The term acts on the 410-patch tail set only, which MAE (dry-pixel dominated) cannot see.
+      - *xi 0.2, the cap fixed from independent data, matches or beats Minkowski on the tail at no MAE cost* (cut:
+        exc 0.195 vs 0.165, hit 0.358 vs 0.289, RL bias 0.325 vs 0.380; Minkowski +4.5% MAE). It loses on FSS@50
+        (0.270 vs 0.389). Anisotropy stays at the MSE level, so no filament pathology.
+      - *xi 0.3 cannot be chosen on these numbers.* Its near-zero RL bias is partly a cancellation: its nu0 overstates
+        the truth at q 0.9999 (260 vs 189 mm), which offsets the model's usual peak shrinkage. Picking the cap by
+        validation score on the withheld extremes would tune on them. Report xi 0.2 with 0.1 / 0.3 as the bracket.
+      - *Confound:* each eta run continued 25 epochs from MSE s42. Extra epochs alone are unlikely to give 3-6x
+        exceedance (MSE s43 / s44: 0.05-0.07; my inference), but no matched-budget MSE run exists.
+      *Main table:* eta rows added to `logs/tab/tab_evals.py` DET (`eta_xi{0.1,0.2,0.3}_s42_cut`, `eta_gpd_s42_full`;
+      one arm each, `None` skips the other; `unet()` also looks in the main checkout, where these runs live). Dry run
+      lists the 8 jobs as trained. Not launched yet. Add `eta_oracle` only after its cell writes CELL_DONE
+      (`unet_latest.pth` exists while it trains, so `done_training` would accept it early).
 
 **G3. FM rows (node32 GPU 1; after the cut FM base)**
 - [ ] Both arms: pixel energy, weighted pixel energy, fss, windowed spectral (+ the existing control, Minkowski
@@ -1321,6 +1348,24 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
       (node32: 7.7), so a completed fine-tune takes ~2.5 days there with its evals; aborts are cheap. Started: GPU 2
       `areatr_cut_s42_rerun` (w 28, 100 val batches; baseline 1.251 / 0.902 as on node32), GPU 3 `fsstr_cut_s42`
       (w 2.7, 13 levels to 31.7). Both with config sigma_r 0.01215.
+      *Status 2026-12-01 11:00* (fm-r4 `logs/fm_bracket/{queue*.log,done.txt}`; evals in radar-day-exclusion
+      `v4adv_val{ext,sub}_tab`). node40 GPU 0 joined 11-30 13:03 (`queue_node40_gpu0.log`).
+      - **Gamed at all weights:** `areatr_cut_s42` (peak ratio 1.257 / 1.321 / 1.179 at w 28 / 9.3 / 2.8, bound 1.172)
+        and `fsstr_cut_s42` (1.269 / 1.603 / 1.340 at w 2.7 / 0.9 / 0.27). Full arm going the same way: fsstr 1.355 /
+        1.654 at w 2.7 / 0.9, areatr 1.165 / 1.195 at w 28 / 9.3 (bound 1.150); the w/10 runs are running (GPU 2
+        fsstr w 0.27 since 12-01 08:05, GPU 3 areatr w 2.8 since 08:53). Researcher 2026-12-01: these rows go in the
+        table marked as gaming the reward at every weight (which checkpoint to evaluate is open).
+      - **Finished and evaluated:** `ctl_full_s44` (retrain, 10 epochs; INVALID 1-epoch run replaced),
+        `pixel_cut_s42_rerun`, `pixel_full_s42_rerun`, `pixeltwtr_cut_s42`. Running: `pixeltwtr_full_s42` (node32,
+        since 12-01 03:04), `spectralhann_full_s42_rerun` (node40 GPU 0, since 11-30 13:03).
+      - **Pixel energy was inactive:** its val reward stays at 0.0015 in all 10 epochs in both arms. valext exc 0.229
+        (full) is inside the control's seed range (0.208-0.285); cut 0.173 is just above it (0.125-0.133).
+      - **pixeltwtr_cut_s42 (one seed) is a real rival to Minkowski-truncated:** valext exc 0.380, hit 0.321, FAR
+        0.363, FSS 0.503, twCRPS 16.28, CRPS 0.158 (best of the table), against minktr cut s42-44 exc 0.260-0.338,
+        FAR 0.432-0.447, FSS 0.433-0.482, twCRPS 16.35-16.48, CRPS 0.161-0.163; but member MAE 0.271 (+8% over the
+        control, minktr +3%). valsub mixed: exc 0.286 vs 0.203-0.267, FAR 0.522 vs 0.625-0.653, twCRPS 20.46 vs
+        20.00-20.43 (minktr better). Guards fine (anisotropy 1.34). Look at its panels before citing it; seeds
+        43 / 44 are the next step if it holds (G3 rule: seeds for a rival outside the seed spread).
 - [ ] **Main table on validation (DECISIONS §47, 2026-11-23).** Scores: FM member averages, q50/q90 patch-maximum
       ratios for RL, FAR, twCRPS per observed tail pixel + CRPS. Re-evals of every table row (U-Net: MSE s42-44, MSE+QM,
       wMSE, quantile, FSS, spectral Hann 0.051, area, Minkowski s42-44, random drop; FM: clean, control and Minkowski
@@ -1372,6 +1417,17 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
       weight was 30). Both smoke runs log `reward grid: 13 thresholds 0.1..31.7 (MINKOWSKI_MAX_THRESHOLD=50.1)` and the
       config sigma_r. Note for the ablation: the full-grid FM + Minkowski rows ran at 0.78x their parity weight, the
       truncated ones at 1.0x. minktr_full_s42 started 12:29.
+      *Done 2026-11-29 23:32 (FM_TRUNC_QUEUE_DONE): minktr s42-44, both arms, all evaluated.* Seed means [min, max],
+      member averages, against the control s42-44 (s44 full = the 11-30 retrain):
+      | valext | MAE | exc. ratio | hit | FAR | FSS@50.1 | twCRPS |
+      | ctl cut | 0.250 | 0.129 [0.125, 0.133] | 0.114 | 0.156 | 0.321 | 16.74 |
+      | minktr cut | 0.258 | 0.304 [0.260, 0.338] | 0.319 | 0.440 | 0.460 | 16.41 |
+      | ctl full | 0.250 | 0.242 [0.208, 0.285] | 0.238 | 0.250 | 0.420 | 16.48 |
+      | minktr full | 0.260 | 0.479 [0.451, 0.531] | 0.466 | 0.468 | 0.510 | 16.29 |
+      valsub the same way: exc cut 0.055 -> 0.233, full 0.236 -> 0.498; FAR cut 0.34 -> 0.63, full 0.37 -> 0.64;
+      twCRPS cut 20.68 -> 20.22, full 19.67 -> 19.26. **No seed overlap on any tail column, either arm, either
+      subset**, at +3.4% MAE. FAR roughly triples on the cut arm, so part of the gain is predicting exceedances more
+      often, but twCRPS (proper, penalises false tail mass) improves on every seed, about 2%. Validation only.
 - [x] **H2 test on the stored functionals (DECISIONS §50, 2026-11-24).** `eval_results/tables/h2_functionals_val.md`.
       Inconclusive by the pre-stated rule: Minkowski vs area only at 50.1 mm, cut arm, Euler -8.9% [-13.4, -4.4],
       perimeter -3.0% [-7.1, +1.1]. wMSE's gain stops at the edge of its training data (0% at 50.1, cut arm); the
@@ -1412,6 +1468,10 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
 - [ ] Rows: MSE, MSE + QM, wmse, quantile, area-only, windowed spectral, fss, Minkowski | FM clean, FM + QM,
       FM + pixel ES, FM + weighted pixel ES, FM + windowed spectral, FM + fss, FM + area-only, FM + Minkowski
       (energy_qm). SSIM, wet area, optical flow and unwindowed spectral are not reported (G0).
+      *Rival comparison figure 2026-12-01* (`scripts/analysis/rival_comparison.py` -> `figures/rival_comparison/
+      {unet,fm}_val{ext,sub}.png`): dot plots from the `_tab` summaries, full / cut arm, seed min-max bars; rows with no
+      usable eval are drawn as a note (FM area only and FSS: "gamed at every weight"; eta and FM spectral Hann:
+      "eval pending"). Rerun it as evals land.
       *First version 2026-11-21 (`scripts/evaluate/r4_scorecard.py`, rows switched to this list; rtx6000 worktree
       `figures/r4_scorecard_v2/val{ext,sub}.{png,md}`).* Pending: FM + QM, the G3 FM rows, FM area-only (bracket).
       fss cut landed 11-21 22:44 (UNet_Ana_20261120_071846): valext exc. ratio 0.338, hit 0.561, FSS 0.551, false
