@@ -1537,6 +1537,27 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
       3. Peak-location spread vs error: store per member the argmax position (and the observed one) in
          `eval_extremes.py`; calibrated = member-to-obs distance ~ sqrt((M+1)/M) x member-to-member distance.
          Needs a re-eval of the rows in question (FM control, minktr, tw-pixel).
+      **Sampler result (2026-12-02 evening, valext, cut arm, s42; M = 8 at 32/64, M = 16 at 16; member-averaged):**
+
+      | model | steps | exc | hit | FAR | FSS@50.1 | twCRPS | median peak ratio |
+      |---|---|---|---|---|---|---|---|
+      | ctl | 16 | 0.127 | 0.10 | 0.14 | 0.32 | 16.75 | 0.39 |
+      | ctl | 32 | 0.191 | 0.18 | 0.26 | 0.38 | 16.62 | 0.46 |
+      | ctl | 64 | 0.247 | 0.22 | 0.35 | 0.41 | 16.58 | 0.51 |
+      | minktr | 16 | 0.260 | 0.29 | 0.44 | 0.43 | 16.48 | 0.58 |
+      | minktr | 32 | 0.287 | 0.31 | 0.48 | 0.43 | 16.45 | 0.60 |
+      | minktr | 64 | 0.310 | 0.34 | 0.44 | 0.42 | 16.32 | 0.61 |
+
+      Reading: heun-16 is not converged, and it cuts the control's peaks far more than the rewarded model's.
+      The reward's exceedance gain shrinks from 2.0x at 16 steps to 1.25x at a matched 64 steps; twCRPS -1.6%
+      and hit +50% remain. Every FM row in the tables uses 16 steps: fair between rows, but it overstates the
+      reward against a well-sampled control. Not yet done: ctl full arm, valsub, tw-pixel, a second seed.
+      Item 1 above is therefore done for the cut arm only.
+      Same evening: FM + QM (`fm_clean_qm_{full,cut}`, QM fitted on each arm's training data) reaches valext
+      exceedance 0.905 -> 0.482 with FAR 0.37 -> 0.28 and FSS 0.58 -> 0.56, above both rewards, but its twCRPS
+      (17.4 -> 16.7) is no better than the control's. On valsub it gives frequency 1.14 -> 0.53 against 0.99
+      for minktr cut. pixeltwtr_cut_s44 aborted at epoch 1 (peak ratio 1.191 > 1.163), so that row has 2 seeds.
+      Eta rows on both sets added to `notes/results_2026-12-03/both_sets.py`.
       Toy and data checks behind the doc's "mathematical case" section: `toy_double_penalty.py`, `euler_check.py`
       (chi(u) >= 1 exactly when the observed patch max >= u, on all 5,120 val patches, 5-79 mm/h; E[chi] / P(max >= u)
       ~2 at 50-79 mm/h).

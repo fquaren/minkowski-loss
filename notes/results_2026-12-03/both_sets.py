@@ -21,7 +21,10 @@ ROWS = [
     ("U-Net, FSS loss", {a: [f"fss_s42_{a}"] for a in A}),
     ("U-Net, Minkowski area only", {a: [f"area_s42_{a}"] for a in A}),
     ("U-Net, Minkowski", {a: [f"mink_s{s}_{a}" for s in S3] for a in A}),
+    ("U-Net, eta (tail fit to a GPD; withheld: shape capped at 0.2)", {"full": ["eta_gpd_s42_full"], "cut": ["eta_xi0.2_s42_cut"]}),
+    ("U-Net, eta oracle (withheld only)", {"full": [], "cut": ["eta_oracle_s42_cut"]}),
     ("FM, no reward (control)", {a: [f"fm_ctl_s{s}_{a}" for s in S3] for a in A}),
+    ("FM, no reward + quantile mapping", {a: [f"fm_clean_qm_{a}"] for a in A}),
     ("FM, Minkowski reward", {a: [f"fm_minktr_{a}_s{s}" for s in S3] for a in A}),
     ("FM, threshold-weighted pixel CRPS", {"full": ["fm_g3_pixeltwtr_full_s42"], "cut": [f"fm_g3_pixeltwtr_cut_s{s}" for s in S3]}),
 ]
@@ -48,6 +51,8 @@ def agg(sub, tags):
 
 def cell(r, k, f):
     a, c = r
+    if a is None and c is not None:
+        return f"– → {f.format(c[k])}"
     return "–" if a is None or c is None else f"{f.format(a[k])} → {f.format(c[k])}"
 
 
@@ -59,8 +64,8 @@ for name, spec in ROWS:
     b = (agg("sub", spec["full"]), agg("sub", spec["cut"])); e = (agg("ext", spec["full"]), agg("ext", spec["cut"]))
     n = f"{b[0]['n'] if b[0] else 0} / {b[1]['n'] if b[1] else 0}"
     bulk.append(f"| {name} | {n} | {cell(b, 'mae', '{:.4f}')} | {cell(b, 'crps', '{:.4f}')} | {cell(b, 'freq', '{:.2f}')} | {cell(b, 'vol', '{:.2f}')} |")
-    kept = e[1]["exc"] / e[0]["exc"] if e[0] and e[1] else np.nan
-    ext.append(f"| {name} | {cell(e, 'exc', '{:.3f}')} | {cell(e, 'hit', '{:.2f}')} | {cell(e, 'far', '{:.2f}')} | {cell(e, 'fss', '{:.2f}')} | {cell(e, 'tw', '{:.1f}')} | {kept:.0%} |")
+    kept = f"{e[1]['exc'] / e[0]['exc']:.0%}" if e[0] and e[1] else "–"
+    ext.append(f"| {name} | {cell(e, 'exc', '{:.3f}')} | {cell(e, 'hit', '{:.2f}')} | {cell(e, 'far', '{:.2f}')} | {cell(e, 'fss', '{:.2f}')} | {cell(e, 'tw', '{:.1f}')} | {kept} |")
 out = "\n".join(["## Random set (4,096 patches): all data -> extremes withheld", "", *bulk, "",
                  "## Extremes set (1,024 patches, 187 above 50.1 mm/h): all data -> extremes withheld", "", *ext])
 open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tables", "both_sets.md"), "w").write(out + "\n")
