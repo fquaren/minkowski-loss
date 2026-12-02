@@ -1558,6 +1558,18 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
       (17.4 -> 16.7) is no better than the control's. On valsub it gives frequency 1.14 -> 0.53 against 0.99
       for minktr cut. pixeltwtr_cut_s44 aborted at epoch 1 (peak ratio 1.191 > 1.163), so that row has 2 seeds.
       Eta rows on both sets added to `notes/results_2026-12-03/both_sets.py`.
+      **Spectral-loss spectra check (queued 2026-12-02 23:40, node32, researcher: "queue this after").** Why the
+      spectral loss does not look better on the mm/h spectra: the loss compares |rfft2| of Hann-tapered log1p fields
+      (`space=norm`), the plot shows mm/h power. `eval_extremes.py` now also saves `rapsd_loghann_{pred,target}`
+      (`loghann_radial_power_spectrum`, tests in `tests/test_loghann_spectrum.py`, commit d4ba53d on fm-r4).
+      Queue `logs/spec/spec_evals.sh` (fm-r4; log `logs/spec/spec_evals.log`) on valsub into
+      `radar-day-exclusion/eval_results/extremes/v4adv_valsub_spec/`: U-Net spectralhann0.051 / mse / mink s42 and FM
+      spectralhann / ctl / minktr s42, both arms; FM with 2 members (spectra use one member, other scores in that
+      directory are not table-comparable). Started at once: the node32 `_ts` queue had already finished. NFS check
+      after startup: CLOSE 0/s, DELEGRETURN 0/s. Expected about 3 h. -> verify: if the spectral rows sit near 1 in
+      log-Hann space and fall away only in mm/h, the loss/metric mismatch explains the plot; if they are low in both,
+      the loss is simply weak or gamed. 2-batch smoke (U-Net spectral cut): log-Hann ratio ~0.2 at small scales vs
+      0.03-0.07 in mm/h (too few patches to read).
       Toy and data checks behind the doc's "mathematical case" section: `toy_double_penalty.py`, `euler_check.py`
       (chi(u) >= 1 exactly when the observed patch max >= u, on all 5,120 val patches, 5-79 mm/h; E[chi] / P(max >= u)
       ~2 at 50-79 mm/h).
