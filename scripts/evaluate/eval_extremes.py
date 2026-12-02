@@ -42,7 +42,7 @@ from src.models.unet import LogSpaceResidualUNet
 from src.models.flow_matching import FlowMatching
 from src.data.datasets import DeterministicSRDataset
 from src.losses.minkowski import AnalyticalMinkowskiLoss
-from src.evaluation.training_metrics import compute_radial_power_spectrum
+from src.evaluation.training_metrics import compute_radial_power_spectrum, loghann_radial_power_spectrum
 from src.evaluation.extreme_metrics import sal, crps_ensemble
 from src.evaluation.conditioning import case_scores, member_case_scores, twcrps_ensemble
 from src.evaluation.day_block import DayRecord, parse_leave_out, processing_days
@@ -208,6 +208,7 @@ def main():
     mpmax_i, mnexc_i, mmae_i, emae_i, fss_m, maniso = [], [], [], [], None, None
     gamma_hat, gamma_tgt = [], []   # per-patch functionals, as eval_backbone.py saves them
     rapsd_p = rapsd_o = None
+    lh_p = lh_o = None   # spectrum in the spectral loss's space (log1p, Hann), same single field as rapsd
     # m(t), c(t) per field (G4, Chang & Sapsis SI eqs. 12-13): the threshold grid continued two steps above its
     # top (ratio ~1.58), so the levels above the 50.1 cut are 50.1, 79, 125, 198
     ts_levels = [float(u) for u in u_phys] + [125.0, 198.0]
@@ -268,6 +269,9 @@ def main():
             rp, ro = rp_b.mean(0), ro_b.mean(0)
             rapsd_p = rp if rapsd_p is None else rapsd_p + rp
             rapsd_o = ro if rapsd_o is None else rapsd_o + ro
+            lp, lo = loghann_radial_power_spectrum(pred).mean(0), loghann_radial_power_spectrum(target).mean(0)
+            lh_p = lp if lh_p is None else lh_p + lp
+            lh_o = lo if lh_o is None else lh_o + lo
 
             pp = pred.squeeze(1).cpu().numpy()
             tt = target.squeeze(1).cpu().numpy()
@@ -316,6 +320,7 @@ def main():
     mse = np.concatenate(mse_i); tmax = np.concatenate(tmax_i)
     thr = float(np.percentile(tmax, args.extreme_pct)); ext = tmax >= thr
     rapsd_p = (rapsd_p / nb).cpu().numpy(); rapsd_o = (rapsd_o / nb).cpu().numpy()
+    lh_p = (lh_p / nb).cpu().numpy(); lh_o = (lh_o / nb).cpu().numpy()
     pk = np.concatenate(pk_i)
     spectral_dist = np.concatenate(spec_i)
 
@@ -396,6 +401,7 @@ def main():
                         pred_max_members=mpmax, n_exc_pred_members=mnexc,
                         mae_members=mmae, mae_ensemble_mean=emae,
                         rapsd_pred=rapsd_p, rapsd_target=rapsd_o,
+                        rapsd_loghann_pred=lh_p, rapsd_loghann_target=lh_o,
                         gpd_pred=np.array([fit_p["xi"], fit_p["sigma"], fit_p["rate"]]),
                         gpd_obs=np.array([fit_o["xi"], fit_o["sigma"], fit_o["rate"]]),
                         pot_threshold=np.float32(pot_u),

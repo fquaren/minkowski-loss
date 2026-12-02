@@ -77,6 +77,18 @@ def compute_radial_power_spectrum(
     return raps
 
 
+def loghann_radial_power_spectrum(field_phys: torch.Tensor, n_bins: int | None = None) -> torch.Tensor:
+    """Radial power spectrum in the spectral loss's own space: log1p of the field, Hann-tapered.
+
+    The windowed spectral loss compares |rfft2| of Hann-tapered log-normalised fields
+    (src/losses/competing.py FFT2DKernelCRPSLoss(window="hann")); the network space is log1p(mm/h) / max_val,
+    and the constant 1 / max_val cancels in any model / observation ratio. field_phys: [B,1,H,W] in mm/h.
+    """
+    from src.losses.competing import hann2d
+    x = torch.log1p(field_phys.clamp_min(0.0))
+    return compute_radial_power_spectrum(x * hann2d(x.shape[-2], x.shape[-1], x), n_bins)
+
+
 def compute_raps_error(
     pred_phys: torch.Tensor,
     target_phys: torch.Tensor,
