@@ -11,6 +11,7 @@
 \setbeamertemplate{itemize items}[circle]
 \setbeamerfont{caption}{size=\footnotesize}
 
+\newcommand{\question}[1]{\par\vspace{0.5em}{\color{red!65!black}\textbf{Question:} #1}}
 \newcommand{\up}{\textcolor{black!55}{$\uparrow$}}
 \newcommand{\down}{\textcolor{black!55}{$\downarrow$}}
 \newcommand{\slidenote}[1]{\par\vfill{\footnotesize\textcolor{black!60}{#1}}}
@@ -94,7 +95,7 @@
       \begin{itemize}
         \item Draws an ensemble of 16 plausible 2\,km fields.
         \item Generates the residual on top of the U-Net mean: $x = \mu + \sigma_r\, r$.
-        \item Trained normally, then \textbf{fine-tuned with a reward}.
+        \item Trained normally, then \textbf{fine-tuned with a reward}: the reward's gradient is back-propagated through the sampler, as in DRaFT (Clark et al., ICLR 2024, arXiv:2309.17400).
         \item Every reward is a proper ensemble score, so it rewards both accuracy and the right spread.
       \end{itemize}
     \end{column}
@@ -135,6 +136,7 @@
   \end{columns}
   \vspace{0.8em}
   \textbf{Selection trap.} Patches chosen \emph{because} extreme rain was observed favour models that over-predict. Even a perfect model scores below 1 on them. So calibration is judged only on the random set.
+  \question{for the paper, should we add a set made only of patches above 50\,mm/h, fully out of distribution for the model trained without them, with every score computed there? Today only exceedance ratio and hit rate are restricted to those 187 patches; false alarms, FSS and tail CRPS use all 1{,}024.}
 \end{frame}
 
 \begin{frame}{The rivals, and a fair trial for each}
@@ -142,25 +144,33 @@
     \begin{column}{0.48\textwidth}
       \textbf{U-Net auxiliary losses}
       \begin{itemize}\small
-        \item MSE alone; MSE + quantile mapping
-        \item weighted MSE; quantile loss
-        \item spectral loss; FSS loss
-        \item Minkowski: area only; all three
+        \item MSE alone
+        \item MSE + quantile mapping (after training)
+        \item weighted MSE
+        \item quantile loss
+        \item spectral loss
+        \item FSS loss
+        \item Minkowski: area only
+        \item Minkowski: all three functionals
         \item tail calibration (published baseline)
       \end{itemize}
     \end{column}
     \begin{column}{0.48\textwidth}
       \textbf{Flow-matching rewards}
       \begin{itemize}\small
-        \item none (control); quantile mapping
-        \item pixel CRPS; threshold-weighted pixel CRPS
-        \item spectral; FSS
-        \item Minkowski: area only; all three
+        \item none (control)
+        \item none + quantile mapping (after training)
+        \item pixel CRPS
+        \item threshold-weighted pixel CRPS
+        \item spectral
+        \item FSS
+        \item Minkowski: area only
+        \item Minkowski: all three functionals
       \end{itemize}
     \end{column}
   \end{columns}
-  \vspace{0.6em}
-  \textbf{Weighting rule}, the same for all: the auxiliary gradient matches the main loss's gradient at the start. A loss that games its objective is retried at $1/3$ and $1/10$ of that weight before it is called \emph{gamed}.
+  \vspace{0.4em}
+  {\small \textbf{Weighting rule}, the same for all: the auxiliary gradient matches the main loss's gradient at the start. A loss that games its objective is retried at $1/3$ and $1/10$ of that weight before it is called \emph{gamed}.}
 \end{frame}
 
 % ---------------------------------------------------------------------------
@@ -275,7 +285,7 @@
     \item Mean absolute error over all pixels, in mm/h; per member for flow matching.
     \item Dominated by light rain and dry pixels.
     \item Used as the \textbf{cost}: how much bulk accuracy a tail gain costs.
-    \item A model with sharper but misplaced peaks pays here twice (double penalty, see later).
+    \item A model with sharper but misplaced peaks pays here twice (the double penalty).
   \end{itemize}
 \end{frame}
 
@@ -368,31 +378,50 @@
   \end{itemize}
 \end{frame}
 
+\begin{frame}{Power spectrum \ (ratio to 1)}
+  \textbf{Does the field have the right amount of variability at each scale?}
+  \begin{itemize}
+    \item 2D Fourier transform of each field, power $|\hat x(\mathbf k)|^2$, averaged over rings of equal $|\mathbf k|$:
+  \end{itemize}
+  \[
+    P(k) = \frac{1}{\#\{\mathbf k : |\mathbf k| \in \text{bin } k\}} \sum_{|\mathbf k| \in \text{bin } k} |\hat x(\mathbf k)|^2, \qquad \text{wavelength} = \frac{2\,\text{km}}{k}
+  \]
+  \begin{itemize}
+    \item Averaged over all patches; shown as $P_{\text{model}}(k) / P_{\text{obs}}(k)$. 1 = right variability at that scale; $<1$ = too smooth.
+    \item Summary number: log-spectral distance $\frac{1}{K}\sum_k |\log P_{\text{model}}(k) - \log P_{\text{obs}}(k)|$.
+    \item Circular for the spectral loss and spectral reward, which train on it; and it can be matched by noise (single-pixel spikes), so read it with the images.
+  \end{itemize}
+\end{frame}
+
+
 % ---------------------------------------------------------------------------
 \section{Results}
 
 \begin{frame}{Both sets side by side: random set (bulk and calibration)}
   \centering\scriptsize
   \begin{adjustbox}{max width=\textwidth}
-\begin{tabular}{lccccc}
+  \begin{tabular}{lccccc}
     \toprule
-    model & seeds & MAE & CRPS & extreme-hour freq. & extreme-pixel vol. \\
+    model & seeds & MAE \down & CRPS \down & extreme-hour freq.\ (to 1) & extreme-pixel vol.\ (to 1) \\
     \midrule
-    U-Net, MSE & 3 & 0.0435 $\rightarrow$ 0.0437 & = MAE & 0.04 $\rightarrow$ 0.02 & 0.03 $\rightarrow$ 0.01 \\
+    U-Net, MSE & 3 & 0.0435 $\rightarrow$ \textbf{0.0437} & = MAE & 0.04 $\rightarrow$ 0.02 & 0.03 $\rightarrow$ 0.01 \\
     U-Net, MSE + quantile mapping & 1 & 0.0467 $\rightarrow$ 0.0480 & = MAE & 0.39 $\rightarrow$ 0.16 & 0.76 $\rightarrow$ 0.37 \\
-    U-Net, FSS loss & 1 & 0.0453 $\rightarrow$ 0.0455 & = MAE & 1.11 $\rightarrow$ 1.32 & 0.67 $\rightarrow$ 0.49 \\
+    U-Net, spectral loss (gamed) & 1 & 0.0439 $\rightarrow$ 0.0443 & = MAE & 0.87 $\rightarrow$ 0.42 & 0.14 $\rightarrow$ 0.06 \\
+    U-Net, FSS loss & 1 & 0.0453 $\rightarrow$ 0.0455 & = MAE & 1.11 $\rightarrow$ 1.32 & 0.67 $\rightarrow$ \textbf{0.49} \\
     U-Net, Minkowski area only & 1 & 0.0446 $\rightarrow$ 0.0452 & = MAE & 0.32 $\rightarrow$ 0.34 & 0.10 $\rightarrow$ 0.13 \\
     U-Net, Minkowski & 3 & 0.0458 $\rightarrow$ 0.0458 & = MAE & 0.60 $\rightarrow$ 0.59 & 0.15 $\rightarrow$ 0.15 \\
-    U-Net, tail calibration ($\xi=0.2$) & 1 & 0.0437 $\rightarrow$ 0.0437 & = MAE & 1.26 $\rightarrow$ 1.08 & 0.46 $\rightarrow$ 0.38 \\
+    U-Net, tail calibration ($\xi=0.2$) & 1 & 0.0437 $\rightarrow$ \textbf{0.0437} & = MAE & 1.26 $\rightarrow$ \textbf{1.08} & 0.46 $\rightarrow$ 0.38 \\
     \midrule
-    FM, no reward & 3 & 0.0553 $\rightarrow$ 0.0550 & 0.0324 $\rightarrow$ 0.0325 & 0.47 $\rightarrow$ 0.17 & 0.29 $\rightarrow$ 0.07 \\
+    FM, no reward & 3 & 0.0553 $\rightarrow$ \textbf{0.0550} & 0.0324 $\rightarrow$ 0.0325 & 0.47 $\rightarrow$ 0.17 & 0.29 $\rightarrow$ 0.07 \\
     FM, no reward + quantile mapping & 1 & 0.0564 $\rightarrow$ 0.0563 & 0.0324 $\rightarrow$ 0.0325 & 1.14 $\rightarrow$ 0.53 & 1.01 $\rightarrow$ 0.39 \\
-    FM, Minkowski reward & 3 & 0.0577 $\rightarrow$ 0.0566 & 0.0322 $\rightarrow$ 0.0323 & 1.43 $\rightarrow$ 0.99 & 0.78 $\rightarrow$ 0.40 \\
-    FM, threshold-weighted CRPS & 1 / 2 & 0.0582 $\rightarrow$ 0.0588 & 0.0315 $\rightarrow$ 0.0315 & 1.34 $\rightarrow$ 0.83 & 0.74 $\rightarrow$ 0.46 \\
+    FM, spectral reward & 1 & 0.0541 $\rightarrow$ 0.0556 & 0.0322 $\rightarrow$ 0.0321 & 0.44 $\rightarrow$ 0.24 & 0.26 $\rightarrow$ 0.11 \\
+    FM, Minkowski reward & 3 & 0.0577 $\rightarrow$ 0.0566 & 0.0322 $\rightarrow$ 0.0323 & 1.43 $\rightarrow$ \textbf{0.99} & 0.78 $\rightarrow$ 0.40 \\
+    FM, threshold-weighted CRPS & 1 / 2 & 0.0582 $\rightarrow$ 0.0588 & 0.0315 $\rightarrow$ \textbf{0.0315} & 1.34 $\rightarrow$ 0.83 & 0.74 $\rightarrow$ \textbf{0.46} \\
     \bottomrule
   \end{tabular}
-\end{adjustbox}
-  \vspace{0.6em}
+  \end{adjustbox}
+  \par\vspace{0.3em}
+  {\tiny Bold: best value with extremes withheld, within each model family, gamed rows excluded; ``to 1'' = closest to 1.}
   \begin{itemize}\small
     \item The bulk is not the issue: withholding extremes changes MAE by at most 2\% and CRPS by at most 0.3\%.
     \item The rewards bring the frequency of extreme hours close to 1 with extremes withheld (0.83--0.99); the control is at 0.17.
@@ -402,25 +431,28 @@
 \begin{frame}{Both sets side by side: extremes set (tail scores)}
   \centering\scriptsize
   \begin{adjustbox}{max width=\textwidth}
-\begin{tabular}{lcccccc}
+  \begin{tabular}{lcccccc}
     \toprule
-    model & exceedance & hit rate & false alarms & FSS & tail CRPS & kept \\
+    model & exceedance (to 1) & hit rate \up & false alarms \down & FSS \up & tail CRPS \down & kept \up \\
     \midrule
-    U-Net, MSE & 0.026 $\rightarrow$ 0.013 & 0.02 $\rightarrow$ 0.01 & 0.00 $\rightarrow$ 0.00 & 0.05 $\rightarrow$ 0.03 & 17.3 $\rightarrow$ 17.1 & 49\% \\
-    U-Net, MSE + QM & 1.066 $\rightarrow$ 0.823 & 0.24 $\rightarrow$ 0.16 & 0.17 $\rightarrow$ 0.09 & 0.44 $\rightarrow$ 0.48 & 28.4 $\rightarrow$ 24.1 & 77\% \\
-    U-Net, FSS loss & 0.437 $\rightarrow$ 0.338 & 0.48 $\rightarrow$ 0.56 & 0.34 $\rightarrow$ 0.42 & 0.60 $\rightarrow$ 0.55 & 20.9 $\rightarrow$ 20.3 & 77\% \\
-    U-Net, area only & 0.165 $\rightarrow$ 0.175 & 0.19 $\rightarrow$ 0.21 & 0.03 $\rightarrow$ 0.07 & 0.41 $\rightarrow$ 0.42 & 17.6 $\rightarrow$ 18.3 & 106\% \\
+    U-Net, MSE & 0.026 $\rightarrow$ 0.013 & 0.02 $\rightarrow$ 0.01 & 0.00 $\rightarrow$ 0.00 & 0.05 $\rightarrow$ 0.03 & 17.3 $\rightarrow$ \textbf{17.1} & 49\% \\
+    U-Net, MSE + QM & 1.066 $\rightarrow$ \textbf{0.823} & 0.24 $\rightarrow$ 0.16 & 0.17 $\rightarrow$ \textbf{0.09} & 0.44 $\rightarrow$ 0.48 & 28.4 $\rightarrow$ 24.1 & 77\% \\
+    U-Net, spectral loss (gamed) & 0.058 $\rightarrow$ 0.041 & 0.18 $\rightarrow$ 0.12 & 0.63 $\rightarrow$ 0.52 & 0.08 $\rightarrow$ 0.09 & 23.3 $\rightarrow$ 18.8 & 71\% \\
+    U-Net, FSS loss & 0.437 $\rightarrow$ 0.338 & 0.48 $\rightarrow$ \textbf{0.56} & 0.34 $\rightarrow$ 0.42 & 0.60 $\rightarrow$ \textbf{0.55} & 20.9 $\rightarrow$ 20.3 & 77\% \\
+    U-Net, area only & 0.165 $\rightarrow$ 0.175 & 0.19 $\rightarrow$ 0.21 & 0.03 $\rightarrow$ 0.07 & 0.41 $\rightarrow$ 0.42 & 17.6 $\rightarrow$ 18.3 & \textbf{106\%} \\
     U-Net, Minkowski & 0.139 $\rightarrow$ 0.132 & 0.33 $\rightarrow$ 0.29 & 0.15 $\rightarrow$ 0.14 & 0.31 $\rightarrow$ 0.30 & 18.1 $\rightarrow$ 18.3 & 95\% \\
-    U-Net, tail calib. ($\xi=0.2$) & 0.226 $\rightarrow$ 0.176 & 0.42 $\rightarrow$ 0.42 & 0.56 $\rightarrow$ 0.40 & 0.34 $\rightarrow$ 0.23 & 23.2 $\rightarrow$ 19.9 & 78\% \\
+    U-Net, tail calib.\ ($\xi=0.2$) & 0.226 $\rightarrow$ 0.176 & 0.42 $\rightarrow$ 0.42 & 0.56 $\rightarrow$ 0.40 & 0.34 $\rightarrow$ 0.23 & 23.2 $\rightarrow$ 19.9 & 78\% \\
     \midrule
-    FM, no reward & 0.242 $\rightarrow$ 0.129 & 0.24 $\rightarrow$ 0.11 & 0.25 $\rightarrow$ 0.16 & 0.42 $\rightarrow$ 0.32 & 16.5 $\rightarrow$ 16.7 & 53\% \\
-    FM, no reward + QM & 0.905 $\rightarrow$ 0.482 & 0.47 $\rightarrow$ 0.26 & 0.37 $\rightarrow$ 0.28 & 0.58 $\rightarrow$ 0.56 & 17.4 $\rightarrow$ 16.7 & 53\% \\
+    FM, no reward & 0.242 $\rightarrow$ 0.129 & 0.24 $\rightarrow$ 0.11 & 0.25 $\rightarrow$ \textbf{0.16} & 0.42 $\rightarrow$ 0.32 & 16.5 $\rightarrow$ 16.7 & 53\% \\
+    FM, no reward + QM & 0.905 $\rightarrow$ \textbf{0.482} & 0.47 $\rightarrow$ 0.26 & 0.37 $\rightarrow$ 0.28 & 0.58 $\rightarrow$ \textbf{0.56} & 17.4 $\rightarrow$ 16.7 & 53\% \\
+    FM, spectral reward & 0.214 $\rightarrow$ 0.159 & 0.21 $\rightarrow$ 0.14 & 0.22 $\rightarrow$ 0.21 & 0.41 $\rightarrow$ 0.35 & 16.6 $\rightarrow$ 16.7 & 74\% \\
     FM, Minkowski & 0.479 $\rightarrow$ 0.303 & 0.47 $\rightarrow$ 0.32 & 0.47 $\rightarrow$ 0.44 & 0.51 $\rightarrow$ 0.46 & 16.3 $\rightarrow$ 16.4 & 63\% \\
-    FM, threshold-weighted & 0.479 $\rightarrow$ 0.366 & 0.45 $\rightarrow$ 0.33 & 0.43 $\rightarrow$ 0.39 & 0.52 $\rightarrow$ 0.48 & 16.3 $\rightarrow$ 16.3 & 76\% \\
+    FM, threshold-weighted CRPS & 0.479 $\rightarrow$ 0.366 & 0.45 $\rightarrow$ \textbf{0.33} & 0.43 $\rightarrow$ 0.39 & 0.52 $\rightarrow$ 0.48 & 16.3 $\rightarrow$ \textbf{16.3} & \textbf{76\%} \\
     \bottomrule
   \end{tabular}
-\end{adjustbox}
-  \vspace{0.6em}
+  \end{adjustbox}
+  \par\vspace{0.3em}
+  {\tiny Bold: best value with extremes withheld, within each model family, gamed rows excluded; false alarms only among rows with hit rate $\ge 0.1$ (MSE scores 0 by predicting no events). FM spectral, extremes withheld: from the earlier evaluation run, the same protocol.}
   \begin{itemize}\small
     \item ``Kept'' = exceedance with extremes withheld / with all data. MSE keeps half; Minkowski keeps all, but of a low level.
     \item The generative rewards keep less in relative terms, but more in absolute terms.
@@ -485,6 +517,12 @@
   \centering
   \includegraphics[height=0.78\textheight]{fig_panels.png}
   \slidenote{Patches fixed in an earlier analysis. Flow matching: one member. MSE: 31\,mm/h against an observed 191 in row 1.}
+\end{frame}
+
+\begin{frame}{Power spectra: U-Net and flow matching}
+  \centering
+  \includegraphics[height=0.66\textheight]{fig_spectra.png}
+  \slidenote{Random set, model over observed power. U-Net: every loss is too smooth below about 30\,km; Minkowski, FSS, spectral and tail calibration recover part of the small scales. Flow matching keeps 30--50\% of the small-scale power; the Minkowski and threshold-weighted rewards raise it to 60--80\%; the gamed FSS reward overshoots up to $6\times$ at 4\,km. Quantile mapping inflates the large scales.}
 \end{frame}
 
 \begin{frame}{Quantile mapping the generative model}
@@ -567,27 +605,6 @@
   \end{itemize}
 \end{frame}
 
-\begin{frame}{Toy model: sharpening is a trade against accuracy}
-  A 100\,mm/h core sits at one of $K$ equally likely positions. Predict to minimise $\mathrm{MSE} + \lambda\cdot(\text{area term})$:\par
-  \vspace{0.4em}
-  \centering\small
-  \begin{adjustbox}{max width=\textwidth}
-\begin{tabular}{lcccc}
-    \toprule
-    & \multicolumn{4}{c}{predicted peak (mm/h) at MSE cost} \\
-    \midrule
-    $K = 16$ (position unknown) & 12.5 (0\%) & 17.5 ($+2\%$) & 27.5 ($+15\%$) & 62.5 ($+42\%$) \\
-    $K = 4$ (position narrowed) & 50 (0\%) & 55 ($+1\%$) & 65 ($+10\%$) & 98 ($+73\%$) \\
-    \bottomrule
-  \end{tabular}
-\end{adjustbox}
-  \vspace{0.6em}
-  \begin{itemize}\raggedright
-    \item Sharpening is cheap only where the input already partly locates the core.
-    \item The real U-Net (peaks about $2.5\times$ MSE's at $+5\%$ MAE) behaves like $K=4$.
-  \end{itemize}
-\end{frame}
-
 \begin{frame}{Why rewards help the generative model only a little}
   \begin{itemize}
     \item Flow matching learns the whole conditional distribution, so it does not average peaks away: its ROC area (0.83--0.85) already equals the structural U-Net's.
@@ -661,7 +678,7 @@
   \textbf{Candidate setup causes}:
   \begin{enumerate}
     \item \textbf{Sampler resolution}: confirmed as a large part of the gap (next slide).
-    \item \textbf{Residual scaling}: one global scale $\sigma_r$ for the residual. A toy test says it costs some tail at large zoom, but not most of the gap.
+    \item \textbf{Residual scaling}: one global scale $\sigma_r$ for the residual. A toy test (backup) says it costs some tail at large zoom, but not most of the gap.
     \item \textbf{Checkpoint selection}: the base model was chosen on a validation loss dominated by light rain. Not yet tested.
   \end{enumerate}
   \vspace{0.4em}
@@ -670,41 +687,13 @@
 
 \begin{frame}{Sampler steps: the 16-step sampler cuts the control's peaks}
   \centering
-  \includegraphics[width=\textwidth]{fig_sampler.png}
+  \includegraphics[width=0.9\textwidth]{fig_sampler.png}
   \begin{itemize}\small
     \item At 16 steps the reward doubles the extreme rain; at a matched 64 steps it adds only a quarter (0.31 vs 0.25).
     \item It still improves tail CRPS by 1.6\% and hit rate by half, with more false alarms (0.44 vs 0.35).
     \item All other generative rows use 16 steps: fair between rows, but they overstate the reward against a well-sampled control.
   \end{itemize}
   \slidenote{One seed, extremes withheld, extremes set. 16 members at 16 steps, 8 at 32 and 64; scores average the members.}
-\end{frame}
-
-\begin{frame}{Toy test: generate the residual or the whole field?}
-  Synthetic $32\times32$ rain: light background + rare, heavy-tailed cores. Input = block average at zoom 4, 8 or 16. Regime matched to our data. Same network, budget and sampler; 2 seeds.\par
-  \vspace{0.3em}
-  \centering\scriptsize
-  \begin{adjustbox}{max width=\textwidth}
-\begin{tabular}{clccccc}
-    \toprule
-    zoom & model & extreme pixels & peak height & truth above all & CRPS & block mass error \\
-    \midrule
-    4 & full field & 0.93 & 0.96 & 11\% & 0.022 & 0.28 \\
-    4 & residual, one scale & 0.99 & 0.97 & 7\% & 0.007 & 0.02 \\
-    8 & full field & 0.80 & 0.86 & 14\% & 0.054 & 0.31 \\
-    8 & residual, one scale & 0.82 & 0.87 & 16\% & 0.045 & 0.07 \\
-    8 & residual, per-pixel scale & 0.98 & 1.11 & 6\% & 0.045 & 0.10 \\
-    16 & full field & 0.73 & 0.67 & 20\% & 0.105 & 0.33 \\
-    16 & residual, one scale & 0.61 & 0.63 & 27\% & 0.097 & 0.13 \\
-    16 & residual, per-pixel scale & 0.92 & 0.94 & 15\% & 0.097 & 0.18 \\
-    \bottomrule
-  \end{tabular}
-\end{adjustbox}
-  \vspace{0.3em}
-  \begin{itemize}\small\raggedright
-    \item \textbf{Keep the residual}: better bulk at every zoom; tail behind only at zoom 16 (ours: 12.5).
-    \item A per-pixel scale recovers most of the tail, but needs a floor (diverged in one seed).
-    \item Toy under-dispersion $\le 1.5$ vs 2.3--4.2 in the real model: residual vs full explains little of our gap.
-  \end{itemize}
 \end{frame}
 
 % ---------------------------------------------------------------------------
@@ -715,15 +704,6 @@
     \item \textbf{Amount: large and reachable.} The number of extreme hours is now right; their size is not (volume 0.40--0.46$\times$ with extremes withheld). Needs larger, more intense cores, not better placement.
     \item \textbf{Placement: probably close to the model's own limit.} A perfect-model test (one member treated as the truth) gives a ROC ceiling of 0.87--0.92 against an actual 0.83--0.86.
     \item \textbf{False alarms are the binding constraint.} Both rewards buy amount with false alarms at a near-fixed exchange rate. A real step forward moves that curve rather than sliding along it.
-  \end{itemize}
-\end{frame}
-
-\begin{frame}{Method lessons}
-  \begin{itemize}
-    \item \textbf{The safety guard was too noisy.} 20 batches, one member: streak stops were mostly noise. Now 100 batches; every earlier stop re-run.
-    \item \textbf{A weighted reward silently produced NaNs.} No training pixels at the top threshold $\Rightarrow$ weight $1/P = \infty$. The guard now stops on any non-finite value.
-    \item \textbf{A fair trial for every rival}: same weighting rule, same two lower weights, before calling it gamed.
-    \item \textbf{Better-looking numbers we did not trust}: the spectral loss's single-pixel spikes, the Minkowski ripple, and the heaviest assumed tail. Flagged, not counted.
   \end{itemize}
 \end{frame}
 
@@ -777,6 +757,34 @@
     \item Same aim on \textbf{amount}. They differ in what they forgive: CRPS penalises a correct core in the wrong place; Minkowski ignores position but sees shape.
     \item Expectation (inference): the amount gains will not add up; position and shape information may.
     \item Fair test: both at half weight, extremes withheld, judged on ROC area and tail CRPS.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Backup: toy test, generate the residual or the whole field?}
+  Synthetic $32\times32$ rain: light background + rare, heavy-tailed cores. Input = block average at zoom 4, 8 or 16. Regime matched to our data. Same network, budget and sampler; 2 seeds.\par
+  \vspace{0.3em}
+  \centering\scriptsize
+  \begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{clccccc}
+    \toprule
+    zoom & model & extreme pixels & peak height & truth above all & CRPS & block mass error \\
+    \midrule
+    4 & full field & 0.93 & 0.96 & 11\% & 0.022 & 0.28 \\
+    4 & residual, one scale & 0.99 & 0.97 & 7\% & 0.007 & 0.02 \\
+    8 & full field & 0.80 & 0.86 & 14\% & 0.054 & 0.31 \\
+    8 & residual, one scale & 0.82 & 0.87 & 16\% & 0.045 & 0.07 \\
+    8 & residual, per-pixel scale & 0.98 & 1.11 & 6\% & 0.045 & 0.10 \\
+    16 & full field & 0.73 & 0.67 & 20\% & 0.105 & 0.33 \\
+    16 & residual, one scale & 0.61 & 0.63 & 27\% & 0.097 & 0.13 \\
+    16 & residual, per-pixel scale & 0.92 & 0.94 & 15\% & 0.097 & 0.18 \\
+    \bottomrule
+  \end{tabular}
+\end{adjustbox}
+  \vspace{0.3em}
+  \begin{itemize}\small\raggedright
+    \item \textbf{Keep the residual}: better bulk at every zoom; tail behind only at zoom 16 (ours: 12.5).
+    \item A per-pixel scale recovers most of the tail, but needs a floor (diverged in one seed).
+    \item Toy under-dispersion $\le 1.5$ vs 2.3--4.2 in the real model: residual vs full explains little of our gap.
   \end{itemize}
 \end{frame}
 
