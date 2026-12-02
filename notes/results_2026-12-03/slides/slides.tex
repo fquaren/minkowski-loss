@@ -605,6 +605,39 @@
   \end{itemize}
 \end{frame}
 
+\begin{frame}{Framework: are structural features ``stable'' in the tail?}
+  \textbf{The blackboard idea} (29 October): a feature $\gamma_i$ of the field is a safer training target than the raw intensity $P$ if it changes less across the tail. With $F$ the distribution function of pixel values:
+  \[
+    \forall i:\quad \Bigl|\frac{\partial_F P}{P}\Bigr| \;>\; \Bigl|\frac{\partial_F \gamma_i}{\gamma_i}\Bigr| \qquad\Longleftrightarrow\qquad |\partial_F \log P| > |\partial_F \log \gamma_i|
+  \]
+  \textbf{First-order check} (derived). Tail coordinate $s = -\log(1-F)$; generalised Pareto tail with shape $\xi$; area = number of pixels above the level, $A = N e^{-s}$:
+  \[
+    \frac{\partial \log (P - u_0)}{\partial s} = \xi, \qquad \frac{\partial \log A}{\partial s} = -1 .
+  \]
+  \begin{itemize}\small
+    \item Rain has $\xi \approx 0.15$--$0.2 < 1$: for the area channel the inequality \textbf{fails as written}. The count moves more than the intensity.
+    \item Signal scales like noise: both readings are the same survival curve on two axes, so to first order they have the same signal-to-noise ratio. Measured on the ensemble: the rank reading is only 1.1--1.5$\times$ better.
+  \end{itemize}
+  \slidenote{So ``stability'' alone does not explain why the Minkowski term keeps its tail. Next slide: what does.}
+\end{frame}
+
+\begin{frame}{Framework: gradient share, reach and propriety}
+  \small
+  \textbf{Hypothesis.} A model trained on a pixel-averaged loss under-produces extremes because that loss gives them a tiny share of its gradient, not because it cannot represent them. Measured share of the output gradient from pixels $\ge 20$\,mm/h (heavy patches):
+  \[
+    S_{\text{tail}}(L) = \frac{\sum_{i:\,y_i \ge 20} |\partial L/\partial \hat x_i|}{\sum_i |\partial L/\partial \hat x_i|}
+  \]
+  \centerline{\small flow-matching loss 0.7\% \quad Minkowski reward, threshold form 3.7\% \quad rank (quantile) form 41\%}
+  An auxiliary loss helps the tail if it
+  \begin{enumerate}\footnotesize
+    \item[(i)] puts a larger \textbf{share} of its gradient on high intensities than the base loss (threshold weights $1/P(y\ge u)$ do this);
+    \item[(ii)] \textbf{reaches} samples that fall short of the tail (73\% of members never reach 50\,mm/h, so a threshold there gives them no gradient);
+    \item[(iii)] is \textbf{proper} on what it compares, so overshooting cannot satisfy it (the FSS and area-only rewards fail this and game).
+  \end{enumerate}
+  \textbf{Unseen extremes.} Below-cut thresholds make the term silent above 50\,mm/h. It shapes the distribution below the cut, which needs sharper cores, and the sharpening is not capped at the cut (inference; consistent with 95--106\% of the tail kept).\par
+  \textbf{Testable:} at matched gradient size, losses should rank on the tail scores as they rank on (i) and (ii).
+\end{frame}
+
 \begin{frame}{Why rewards help the generative model only a little}
   \begin{itemize}
     \item Flow matching learns the whole conditional distribution, so it does not average peaks away: its ROC area (0.83--0.85) already equals the structural U-Net's.
@@ -720,6 +753,33 @@
     \item tail-calibration oracle on the whole validation set (tonight);
     \item area-only reward at 1/3 weight, all data (Thursday);
     \item two statistics no loss enforces: mean intensity above each threshold, and the share of rain mass above it (Thursday afternoon).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Next steps: this round's open threads}
+  \begin{itemize}\small
+    \item \textbf{Sampler}: re-score every generative row at a converged sampler (64 steps), on both sets, with a rank histogram on the random set. Decides how large the rewards' real contribution is.
+    \item \textbf{Seeds}: seeds 43 and 44 for every single-seed row (area only, FSS, spectral, pixel rewards, quantile mapping).
+    \item \textbf{Coupled reward}: threshold-weighted CRPS + Minkowski at half weight each, extremes withheld, judged on ROC area and tail CRPS.
+    \item \textbf{Two more rewards}: tail calibration on flow matching ($\xi=0.2$, extremes withheld); pixel CRPS at $10\times$ its weight (weights or weight size?).
+    \item \textbf{Diagnostics}: the two statistics no loss enforces (Thursday); the same scores on training patches (underfitting or generalisation?); peak-location spread against error.
+    \item \textbf{Model}: residual with a per-pixel, input-dependent scale (with a floor) on real data; test the gradient-share and reach hypothesis across losses before training them.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Next steps: the paper and the wider project}
+  \textbf{Paper}
+  \begin{itemize}\small
+    \item A fully out-of-distribution evaluation: only patches above 50\,mm/h, with the cut made by event and in time so the same storm cannot leak through neighbouring tiles or hours.
+    \item Freeze every choice on validation, then score the test set once.
+    \item Rewrite the abstract and contributions around the withheld-extremes comparison of losses, with tail calibration as the frame and reward fine-tuning as the generative arm.
+    \item Finish the literature check (workshop and conference abstracts) before claiming the weighted-score result.
+  \end{itemize}
+  \textbf{Project}
+  \begin{itemize}\small
+    \item Unseen product and region: score the trained models on Italian DPC radar, which the training archive never contains.
+    \item Regime-aware structural loss: make the Minkowski term depend on the precipitation regime read from the coarse input.
+    \item Theory: when does the geometry of extreme rain resemble that of ordinary rain? That is what the structural loss relies on to extrapolate.
   \end{itemize}
 \end{frame}
 
