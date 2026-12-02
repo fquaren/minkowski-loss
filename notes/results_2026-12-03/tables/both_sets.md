@@ -1,0 +1,25 @@
+## Random set (4,096 patches): all data -> extremes withheld
+
+| model | seeds (all / withheld) | MAE | CRPS | extreme-hour frequency, model / obs | extreme-pixel volume, model / obs |
+|---|---|---|---|---|---|
+| U-Net, MSE | 3 / 3 | 0.0435 → 0.0437 | 0.0435 → 0.0437 | 0.04 → 0.02 | 0.03 → 0.01 |
+| U-Net, MSE + quantile mapping | 1 / 1 | 0.0467 → 0.0480 | 0.0467 → 0.0480 | 0.39 → 0.16 | 0.76 → 0.37 |
+| U-Net, FSS loss | 1 / 1 | 0.0453 → 0.0455 | 0.0453 → 0.0455 | 1.11 → 1.32 | 0.67 → 0.49 |
+| U-Net, Minkowski area only | 1 / 1 | 0.0446 → 0.0452 | 0.0446 → 0.0452 | 0.32 → 0.34 | 0.10 → 0.13 |
+| U-Net, Minkowski | 3 / 3 | 0.0458 → 0.0458 | 0.0458 → 0.0458 | 0.60 → 0.59 | 0.15 → 0.15 |
+| FM, no reward (control) | 3 / 3 | 0.0553 → 0.0550 | 0.0324 → 0.0325 | 0.47 → 0.17 | 0.29 → 0.07 |
+| FM, Minkowski reward | 3 / 3 | 0.0577 → 0.0566 | 0.0322 → 0.0323 | 1.43 → 0.99 | 0.78 → 0.40 |
+| FM, threshold-weighted pixel CRPS | 1 / 2 | 0.0582 → 0.0588 | 0.0315 → 0.0315 | 1.34 → 0.83 | 0.74 → 0.46 |
+
+## Extremes set (1,024 patches, 187 above 50.1 mm/h): all data -> extremes withheld
+
+| model | exceedance ratio | hit rate | false-alarm ratio | spatial skill (FSS) | tail CRPS | kept when withheld (exceedance) |
+|---|---|---|---|---|---|---|
+| U-Net, MSE | 0.026 → 0.013 | 0.02 → 0.01 | 0.00 → 0.00 | 0.05 → 0.03 | 17.3 → 17.1 | 49% |
+| U-Net, MSE + quantile mapping | 1.066 → 0.823 | 0.24 → 0.16 | 0.17 → 0.09 | 0.44 → 0.48 | 28.4 → 24.1 | 77% |
+| U-Net, FSS loss | 0.437 → 0.338 | 0.48 → 0.56 | 0.34 → 0.42 | 0.60 → 0.55 | 20.9 → 20.3 | 77% |
+| U-Net, Minkowski area only | 0.165 → 0.175 | 0.19 → 0.21 | 0.03 → 0.07 | 0.41 → 0.42 | 17.6 → 18.3 | 106% |
+| U-Net, Minkowski | 0.139 → 0.132 | 0.33 → 0.29 | 0.15 → 0.14 | 0.31 → 0.30 | 18.1 → 18.3 | 95% |
+| FM, no reward (control) | 0.242 → 0.129 | 0.24 → 0.11 | 0.25 → 0.16 | 0.42 → 0.32 | 16.5 → 16.7 | 53% |
+| FM, Minkowski reward | 0.479 → 0.303 | 0.47 → 0.32 | 0.47 → 0.44 | 0.51 → 0.46 | 16.3 → 16.4 | 63% |
+| FM, threshold-weighted pixel CRPS | 0.479 → 0.366 | 0.45 → 0.33 | 0.43 → 0.39 | 0.52 → 0.48 | 16.3 → 16.3 | 76% |
