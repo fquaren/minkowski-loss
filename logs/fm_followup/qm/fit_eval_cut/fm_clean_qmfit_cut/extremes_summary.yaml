@@ -1,0 +1,72 @@
+model: fm
+tag: fm_clean_qmfit_cut
+split: train
+n_samples: 16384
+topology_mode: euler
+rmse_extreme: 1.2372002601623535
+rmse_overall: 0.29957786202430725
+rapsd_log_distance: 0.7462664842605591
+minkowski_distance: 1.001165471971035
+fss_thr20.2_win1: 0.14563914780292941
+fss_thr20.2_win5: 0.380254325970683
+fss_thr20.2_win11: 0.5435639233525734
+fss_thr20.2_win21: 0.6210856215489589
+fss_thr31.7_win1: 0.03252032520325199
+fss_thr31.7_win5: 0.1454653553645303
+fss_thr31.7_win11: 0.23127066556781262
+fss_thr31.7_win21: 0.27617805396783224
+fss_thr50.1_win1: 0.0
+fss_thr50.1_win5: 0.0
+fss_thr50.1_win11: 0.0
+fss_thr50.1_win21: 0.0
+gpd_xi_pred: .nan
+gpd_xi_obs: .nan
+gpd_sigma_pred: .nan
+gpd_sigma_obs: .nan
+gpd_xi_abs_err: .nan
+gpd_n_exc_pred: 13
+gpd_n_exc_obs: 0
+gpd_exc_count_ratio: .nan
+gpd_upper_endpoint_pred: .inf
+gpd_upper_endpoint_obs: .inf
+rl_bias_mean_abs: .nan
+anisotropy_axis_over_diag: 1.2984875117285348
+peak_ratio_median: 0.8480538723248945
+peak_ratio_extreme_median: 0.4635864932362941
+SAL_median:
+- 0.22137501170327678
+- 0.04625024204665866
+- 0.06310992694375417
+extreme_threshold_mmph: 37.10704421997072
+pot_threshold_mmph: 50.1
+note: minkowski_distance is the training objective for Minkowski-trained models and
+  is not independent evidence there; anisotropy ~1 is isotropic, >1 means grid-aligned
+  structure; peak_ratio is predicted/observed patch maximum.
+conditioned:
+  u: 50.1
+  n_cases: 16384
+  n_obs_selected: 0
+  hit_rate: .nan
+  false_alarm_rate: 0.00067138671875
+  brier_max_ge_u: 0.00067138671875
+twcrps_mean: 4.075886721466304e-07
+twcrps_extreme: 3.355482831688189e-06
+table:
+  u: 50.1
+  n_members: 1
+  n_obs_selected: 0
+  hit_rate: .nan
+  false_alarm_ratio: 1.0
+  exceedance_ratio_obs: 0.0
+  exceedance_ratio_input: 0.0
+  peak_ratio_median_obs: .nan
+  maxq_ratio_q50: .nan
+  maxq_ratio_q90: .nan
+  mae_member: 0.05151616036891937
+  mae_ensemble_mean: 0.05151616036891937
+  anisotropy_member: 1.2984875117285348
+  fss_thr50.1_win11_member: 0.0
+  twcrps_per_obs_tail_pixel: 109.41125106811523
+crps_mean: 0.0515161618678768
+crps_extreme: 0.264783141822179
+ensemble_size: 1

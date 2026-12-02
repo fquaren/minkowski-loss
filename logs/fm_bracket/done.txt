@@ -14,3 +14,7 @@ pixel_full_s42_rerun runs/sr_fm_minkowski/FMg3_pixel_full_s42_20261130_132323 1e
 fsstr_full_s42 ABORT runs/sr_fm_minkowski/FMg3_fsstr_full_s42_20261201_001924 2.7 epochs=1  peak ratio 1.355 > 1.150 
 fsstr_w0.9_full_s42 ABORT runs/sr_fm_minkowski/FMg3_fsstr_w0.9_full_s42_20261201_041220 0.9 epochs=1  peak ratio 1.654 > 1.150 
 areatr_w9.3_full_s42 ABORT runs/sr_fm_minkowski/FMtr_areatr_w9.3_full_s42_20261130_181157 9.3 epochs=4  peak ratio 1.195 > 1.150 
+pixeltwtr_full_s42 runs/sr_fm_minkowski/FMg3_pixeltwtr_full_s42_20261201_030434 30 epochs=10
+fsstr_w0.27_full_s42 ABORT runs/sr_fm_minkowski/FMg3_fsstr_w0.27_full_s42_20261201_080524 0.27 epochs=2  peak ratio 1.411 > 1.150 
+fsstr_full_s42 GAMED_AT_ALL_WEIGHTS parity 2.7, w/3, w/10
+spectralhann_full_s42_rerun runs/sr_fm_minkowski/FMg3_spectralhann_full_s42_20261130_130320 1.7e+02 epochs=10
