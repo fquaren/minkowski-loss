@@ -605,37 +605,102 @@
   \end{itemize}
 \end{frame}
 
-\begin{frame}{Framework: are structural features ``stable'' in the tail?}
-  \textbf{The blackboard idea} (29 October): a feature $\gamma_i$ of the field is a safer training target than the raw intensity $P$ if it changes less across the tail. With $F$ the distribution function of pixel values:
+\begin{frame}{Framework: why could a loss extrapolate to unseen extremes?}
+  \textbf{The puzzle.} The U-Net trained without any rain above 50\,mm/h still produces some, and with the Minkowski loss it keeps almost all of it. Why?
+  \vspace{0.6em}
+
+  \textbf{The blackboard idea} (29 October). A feature of the field that changes \emph{slowly} as we move into the tail is a safer thing to train on than the raw rain intensity, so it should carry over to intensities never seen.
   \[
-    \forall i:\quad \Bigl|\frac{\partial_F P}{P}\Bigr| \;>\; \Bigl|\frac{\partial_F \gamma_i}{\gamma_i}\Bigr| \qquad\Longleftrightarrow\qquad |\partial_F \log P| > |\partial_F \log \gamma_i|
+    \Bigl|\,\frac{\partial \log P}{\partial F}\,\Bigr| \;>\; \Bigl|\,\frac{\partial \log \gamma_i}{\partial F}\,\Bigr|
   \]
-  \textbf{First-order check} (derived). Tail coordinate $s = -\log(1-F)$; generalised Pareto tail with shape $\xi$; area = number of pixels above the level, $A = N e^{-s}$:
-  \[
-    \frac{\partial \log (P - u_0)}{\partial s} = \xi, \qquad \frac{\partial \log A}{\partial s} = -1 .
-  \]
-  \begin{itemize}\small
-    \item Rain has $\xi \approx 0.15$--$0.2 < 1$: for the area channel the inequality \textbf{fails as written}. The count moves more than the intensity.
-    \item Signal scales like noise: both readings are the same survival curve on two axes, so to first order they have the same signal-to-noise ratio. Measured on the ensemble: the rank reading is only 1.1--1.5$\times$ better.
+  \begin{itemize}
+    \item $P$: rain intensity. $\gamma_i$: one Minkowski feature (area, perimeter, connectivity).
+    \item $F$: the fraction of pixels below that level, so moving up in $F$ = moving into the tail.
   \end{itemize}
-  \slidenote{So ``stability'' alone does not explain why the Minkowski term keeps its tail. Next slide: what does.}
+  \vspace{0.4em}
+  We checked it in three steps: \textbf{(1)} is the feature really steadier? \textbf{(2)} where does the training signal go? \textbf{(3)} does it reach the samples that fall short?
 \end{frame}
 
-\begin{frame}{Framework: gradient share, reach and propriety}
-  \small
-  \textbf{Hypothesis.} A model trained on a pixel-averaged loss under-produces extremes because that loss gives them a tiny share of its gradient, not because it cannot represent them. Measured share of the output gradient from pixels $\ge 20$\,mm/h (heavy patches):
-  \[
-    S_{\text{tail}}(L) = \frac{\sum_{i:\,y_i \ge 20} |\partial L/\partial \hat x_i|}{\sum_i |\partial L/\partial \hat x_i|}
-  \]
-  \centerline{\small flow-matching loss 0.7\% \quad Minkowski reward, threshold form 3.7\% \quad rank (quantile) form 41\%}
-  An auxiliary loss helps the tail if it
-  \begin{enumerate}\footnotesize
-    \item[(i)] puts a larger \textbf{share} of its gradient on high intensities than the base loss (threshold weights $1/P(y\ge u)$ do this);
-    \item[(ii)] \textbf{reaches} samples that fall short of the tail (73\% of members never reach 50\,mm/h, so a threshold there gives them no gradient);
-    \item[(iii)] is \textbf{proper} on what it compares, so overshooting cannot satisfy it (the FSS and area-only rewards fail this and game).
-  \end{enumerate}
-  \textbf{Unseen extremes.} Below-cut thresholds make the term silent above 50\,mm/h. It shapes the distribution below the cut, which needs sharper cores, and the sharpening is not capped at the cut (inference; consistent with 95--106\% of the tail kept).\par
-  \textbf{Testable:} at matched gradient size, losses should rank on the tail scores as they rank on (i) and (ii).
+\begin{frame}{Step 1: is the structural feature steadier in the tail? Not as written}
+  \begin{columns}[c]
+    \begin{column}{0.5\textwidth}
+      \includegraphics[width=\textwidth]{fig_fw_readings.png}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \small
+      Read the same tail two ways (derived, for a Pareto tail of shape $\xi$):
+      \begin{itemize}
+        \item the \textbf{intensity} at a level grows slowly: slope $\xi \approx 0.18$;
+        \item the \textbf{area} (pixels above it) falls fast: slope $-1$.
+      \end{itemize}
+      So for the area feature the inequality \textbf{fails}: it changes more, not less.
+      \vspace{0.4em}
+
+      And steadier would not help anyway: signal and noise change by the same factor, because both readings describe the same curve. Measured on the ensemble: at most 1.1--1.5$\times$ better.
+    \end{column}
+  \end{columns}
+  \slidenote{Conclusion: ``stability'' does not explain the result. The next two steps do.}
+\end{frame}
+
+\begin{frame}{Step 2: where does the training signal go?}
+  \begin{columns}[c]
+    \begin{column}{0.56\textwidth}
+      \includegraphics[width=\textwidth]{fig_fw_share.png}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \small
+      Share of each loss's gradient coming from pixels of each intensity (heavy patches):
+      \begin{itemize}
+        \item pixels above 20\,mm/h are 0.13\% of all pixels;
+        \item the flow-matching loss gives them \textbf{0.7\%} of its gradient;
+        \item the Minkowski reward, in the rank form used here, gives them \textbf{41\%}.
+      \end{itemize}
+      \vspace{0.3em}
+      A pixel-averaged loss spends its effort where the pixels are: light rain. The tail is left almost unattended.
+    \end{column}
+  \end{columns}
+  \slidenote{Measured on the untouched flow-matching model, 1,024 heavy patches. Share $=\sum_{i:\,y_i\ge20}|\partial L/\partial \hat x_i| \,/\, \sum_i |\partial L/\partial \hat x_i|$.}
+\end{frame}
+
+\begin{frame}{Step 3: does the signal reach the samples that fall short?}
+  \begin{columns}[c]
+    \begin{column}{0.5\textwidth}
+      \includegraphics[width=\textwidth]{fig_fw_reach.png}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \small
+      \begin{itemize}
+        \item Most members never get as high as the observed peak: at 50\,mm/h, 73\% stay below.
+        \item A comparison \emph{at a fixed threshold} gives those members \textbf{no gradient}: nothing of theirs is near the threshold.
+        \item Comparing by \textbf{rank} instead (the $n$-th largest predicted pixel against the $n$-th largest observed one) always gives a signal.
+      \end{itemize}
+      \vspace{0.3em}
+      The deficit is clearly visible (members sit 1--3 spreads below the target above 5\,mm/h), so noise was never the problem. Reach was.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{The resulting picture}
+  \begin{columns}[c]
+    \begin{column}{0.5\textwidth}
+      \small
+      An extra loss helps the tail when it
+      \begin{enumerate}
+        \item gives high intensities a \textbf{larger share} of its gradient than the base loss;
+        \item \textbf{reaches} samples that fall short;
+        \item is \textbf{proper}, so overshooting cannot satisfy it.
+      \end{enumerate}
+      \vspace{0.3em}
+      Our results fit: threshold weights fix (1) for the pixel CRPS; the FSS and area-only rewards break (3) and game.
+      \vspace{0.3em}
+
+      \textbf{Unseen extremes} (inference): the Minkowski term shapes the intensity distribution below 50\,mm/h. That needs sharper cores, and sharpening is not capped at the cut, so the tail survives.
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \includegraphics[width=\textwidth]{fig_fw_kept.png}
+      {\scriptsize U-Net, extremes set: share of the extreme rain kept when extremes are withheld.}
+    \end{column}
+  \end{columns}
 \end{frame}
 
 \begin{frame}{Why rewards help the generative model only a little}
