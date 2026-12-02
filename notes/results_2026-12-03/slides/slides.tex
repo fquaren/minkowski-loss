@@ -1,0 +1,783 @@
+% Slides for the 3 December 2026 meeting. Follows the results document section by section.
+% Build:  /work/fquareng/.micromamba/envs/tex/bin/tectonic slides.tex   (from this directory)
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{adjustbox}
+\usepackage{graphicx}
+\graphicspath{{../}}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\setbeamertemplate{itemize items}[circle]
+\setbeamerfont{caption}{size=\footnotesize}
+
+\newcommand{\up}{\textcolor{black!55}{$\uparrow$}}
+\newcommand{\down}{\textcolor{black!55}{$\downarrow$}}
+\newcommand{\slidenote}[1]{\par\vfill{\footnotesize\textcolor{black!60}{#1}}}
+
+\title{Extreme-rain super-resolution}
+\subtitle{Results of the last two weeks}
+\author{}
+\date{3 December 2026}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{In short}
+  \begin{enumerate}
+    \item When extreme rain is withheld from training, the Minkowski structural loss and its area term keep their share of the tail. MSE-type losses lose most of theirs.
+    \item In the generative model, the Minkowski reward more than doubles the extreme rain, but triples false alarms.
+    \item A threshold-weighted pixel CRPS reward does as well or better, with fewer false alarms. Its effect comes from the threshold weights.
+    \item A published tail-calibration method matches the structural loss in the deterministic model, but depends on an assumed tail shape.
+    \item Two cheap checks shrink the rewards' advantage: a finer sampler (64 steps instead of 16), and quantile mapping after the fact.
+  \end{enumerate}
+  \vspace{0.6em}
+  \textbf{Fair summary:} fine-tuning corrects the generative model's under-production of extreme rain. It is a real but mostly calibration gain, and it does not yet make the model better at knowing \emph{when and where} extremes happen.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\section{Setup}
+
+\begin{frame}{The question}
+  \begin{itemize}
+    \item Can a \textbf{structural loss} teach a super-resolution model to produce extreme rain, including intensities it never saw in training?
+    \item Two weeks ago: yes, for the deterministic model trained on all data.
+    \item This round:
+    \begin{itemize}
+      \item the harder test: extremes withheld from training;
+      \item six rival losses and rewards, each given a fair trial;
+      \item a published tail-training method as a baseline.
+    \end{itemize}
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Task and data}
+  \begin{itemize}
+    \item Hourly rain accumulation from the European radar composite (EUMETNET OPERA).
+    \item Input: the field at 25\,km, plus terrain. Output: the same field at 2\,km (zoom factor 12.5).
+    \item Patches of $128\times128$ pixels $=$ $256\times256$\,km.
+    \item ``Extreme'' throughout: above $u = 50.1$\,mm/h.
+    \item Everything shown is on validation data. The test set is untouched.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{The structural loss: Minkowski functionals}
+  For a rain field $x$ and a threshold $u$, look at the region where $x \ge u$ and measure three numbers:
+  \begin{itemize}
+    \item $A(u)$: its \textbf{area};
+    \item $P(u)$: its \textbf{perimeter};
+    \item $\chi(u)$: its \textbf{Euler characteristic} $=$ number of connected pieces $-$ number of holes.
+  \end{itemize}
+  Repeat for a ladder of thresholds $u_1<\dots<u_Q$. The loss compares the curves of prediction $\hat x$ and observation $y$:
+  \[
+    L_{\text{Mink}} = \sum_{k\in\{A,P,\chi\}} w_k \int \bigl|\,\mathrm{slog}\,\Phi_k(\hat x;u) - \mathrm{slog}\,\Phi_k(y;u)\,\bigr|\, d\xi(u),
+  \]
+  with $\mathrm{slog}(z)=\mathrm{sign}(z)\log(1+|z|)$ and $\xi$ a log-intensity axis. The threshold step is softened with a sigmoid so the loss has gradients.
+  \slidenote{It scores the amount and shape of heavy rain, not pixel-by-pixel errors. It does not know where the rain is.}
+\end{frame}
+
+\begin{frame}{Two models}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Deterministic U-Net}
+      \begin{itemize}
+        \item One prediction per input.
+        \item Trained with MSE plus one auxiliary loss:
+        \[ L = L_{\text{MSE}} + \lambda\, L_{\text{aux}}. \]
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Generative flow matching}
+      \begin{itemize}
+        \item Draws an ensemble of 16 plausible 2\,km fields.
+        \item Generates the residual on top of the U-Net mean: $x = \mu + \sigma_r\, r$.
+        \item Trained normally, then \textbf{fine-tuned with a reward}.
+        \item Every reward is a proper ensemble score, so it rewards both accuracy and the right spread.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \slidenote{``Control'' = the same fine-tuning with the reward switched off, so any difference is the reward's.}
+\end{frame}
+
+\begin{frame}{The stress test: extremes withheld}
+  \begin{itemize}
+    \item Every model is trained \textbf{twice}:
+    \begin{itemize}
+      \item on all training data;
+      \item with every training patch whose peak exceeds 50\,mm/h removed.
+    \end{itemize}
+    \item Both are scored on the same validation patches, including those above 50\,mm/h.
+    \item A loss that only memorises the intensities it saw loses its tail in the second version.
+    \item A loss that encodes how extreme rain is organised should keep some of it.
+  \end{itemize}
+  \vspace{0.5em}
+  In the tables, each cell reads \textbf{all data $\rightarrow$ extremes withheld}.
+\end{frame}
+
+\begin{frame}{Two validation sets, and why both are needed}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Random set}: 4{,}096 random patches, 38 above 50\,mm/h.
+      \begin{itemize}
+        \item bulk accuracy;
+        \item \textbf{calibration}: does the model produce extremes as often as nature?
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Extremes set}: 1{,}024 heavy-rain patches, 187 above 50\,mm/h.
+      \begin{itemize}
+        \item tail scores where the extreme happened.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{0.8em}
+  \textbf{Selection trap.} Patches chosen \emph{because} extreme rain was observed favour models that over-predict. Even a perfect model scores below 1 on them. So calibration is judged only on the random set.
+\end{frame}
+
+\begin{frame}{The rivals, and a fair trial for each}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{U-Net auxiliary losses}
+      \begin{itemize}\small
+        \item MSE alone; MSE + quantile mapping
+        \item weighted MSE; quantile loss
+        \item spectral loss; FSS loss
+        \item Minkowski: area only; all three
+        \item tail calibration (published baseline)
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Flow-matching rewards}
+      \begin{itemize}\small
+        \item none (control); quantile mapping
+        \item pixel CRPS; threshold-weighted pixel CRPS
+        \item spectral; FSS
+        \item Minkowski: area only; all three
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{0.6em}
+  \textbf{Weighting rule}, the same for all: the auxiliary gradient matches the main loss's gradient at the start. A loss that games its objective is retried at $1/3$ and $1/10$ of that weight before it is called \emph{gamed}.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\section{Metrics}
+
+\begin{frame}{Metrics: notation}
+  \begin{itemize}
+    \item Patch $n$, pixel $i$. Observation $y_{n,i}$, prediction $\hat x_{n,i}$ (for flow matching: one member, $\hat x^{(m)}$, $m=1..M$).
+    \item Patch peak: $Y_n = \max_i y_{n,i}$, $\ \hat X_n = \max_i \hat x_{n,i}$.
+    \item Extreme level $u = 50.1$\,mm/h. Event patches: $S = \{n : Y_n \ge u\}$.
+    \item For flow matching, every member-level score is computed per member and then averaged over members: it is the expected score of a single draw.
+  \end{itemize}
+  \vspace{0.5em}
+  Arrows on the next slides: \up\ higher is better, \down\ lower is better.
+\end{frame}
+
+\begin{frame}{Exceedance ratio \up\ (to 1)}
+  \textbf{How much extreme rain is reproduced where it happened.}
+  \[
+    E = \frac{\sum_{n\in S} \#\{i : \hat x_{n,i} \ge u\}}{\sum_{n\in S} \#\{i : y_{n,i} \ge u\}}
+  \]
+  \begin{itemize}
+    \item Predicted over observed number of pixels above 50\,mm/h, on the event patches only.
+    \item $E = 0.13$: the model makes 13\% of the observed extreme pixels.
+    \item It does not care where those pixels are inside the patch.
+    \item On the extremes set it is \textbf{not} a calibration score: a perfect model also scores below 1 there (selection trap).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Hit rate \up}
+  \textbf{Does the model predict an extreme hour when one happened?}
+  \[
+    H = \frac{1}{|S|}\sum_{n\in S} \mathbf{1}\{\hat X_n \ge u\}
+  \]
+  \begin{itemize}
+    \item Fraction of event patches where the predicted patch peak also reaches 50\,mm/h.
+    \item Patch-level: the peak may sit in a different pixel and still count as a hit.
+    \item Alone it rewards over-prediction; always read it with the false-alarm ratio.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{False-alarm ratio \down}
+  \textbf{When the model predicts an extreme hour, how often did it not happen?}
+  \[
+    F = \frac{\#\{n : \hat X_n \ge u,\ Y_n < u\}}{\#\{n : \hat X_n \ge u\}}
+  \]
+  \begin{itemize}
+    \item The share of predicted extreme patches that are wrong.
+    \item Unlike the false-alarm \emph{rate}, it does not depend on how many non-event patches the set holds.
+    \item $F = 0.44$: 44\% of the predicted extreme hours did not occur.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Spatial skill: fractions skill score (FSS) \up}
+  \textbf{Does the heavy rain land in the right place, up to 22\,km?}
+  \begin{enumerate}
+    \item Binary maps: $b_i = \mathbf{1}\{x_i \ge u\}$ for prediction and observation.
+    \item Fractions: $P_i$ = share of exceeding pixels in the $11\times11$ window around $i$ (22\,km).
+    \item Compare, summing over every pixel of every patch:
+  \end{enumerate}
+  \[
+    \mathrm{FSS} = 1 - \frac{\sum_{n,i} \bigl(P^{f}_{n,i} - P^{o}_{n,i}\bigr)^2}{\sum_{n,i} (P^{f}_{n,i})^2 + \sum_{n,i} (P^{o}_{n,i})^2}
+  \]
+  \begin{itemize}
+    \item 1 = perfect placement at that scale; 0 = no overlap.
+    \item Circular for the FSS loss and FSS reward, which train on it.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{CRPS \down}
+  \textbf{A proper score for the whole predicted distribution at each pixel.}
+  \[
+    \mathrm{CRPS}(F, y) = \int_{-\infty}^{\infty} \bigl(F(z) - \mathbf{1}\{y \le z\}\bigr)^2\, dz
+  \]
+  From an ensemble of $M$ members (the ``fair'' estimator):
+  \[
+    \mathrm{CRPS} = \frac{1}{M}\sum_{m} |x^{(m)} - y| \;-\; \frac{1}{2M(M-1)}\sum_{m,m'} |x^{(m)} - x^{(m')}|
+  \]
+  \begin{itemize}
+    \item First term: accuracy. Second term: credit for honest spread.
+    \item One member ($M=1$): CRPS $=$ MAE. So for the U-Net, CRPS $=$ MAE.
+    \item Proper: the true distribution gets the best expected score.
+    \item Averaged over all pixels of the random set (mm/h).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Tail-weighted CRPS \down}
+  \textbf{CRPS that only counts errors above 50\,mm/h.}
+  \begin{itemize}
+    \item Weight $w(z)=\mathbf{1}\{z\ge u\}$. Equivalent form: clip every value at $u$ from below, then take the CRPS.
+  \end{itemize}
+  \[
+    \mathrm{twCRPS}(F, y) = \mathrm{CRPS}\bigl(F\circ v^{-1},\, v(y)\bigr), \qquad v(z) = \max(z, u)
+  \]
+  Reported per observed tail pixel:
+  \[
+    T = \frac{\sum_{n,i} \mathrm{twCRPS}_{n,i}}{\sum_{n,i} \mathbf{1}\{y_{n,i} \ge u\}}
+  \]
+  \begin{itemize}
+    \item Penalises \textbf{both} missed and invented extremes, so over-prediction cannot win.
+    \item The denominator does not depend on the model, so the score stays proper.
+    \item Changes are small in absolute terms: $-2\%$ is a real gain here.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{MAE \down}
+  \textbf{Bulk accuracy.}
+  \[
+    \mathrm{MAE} = \frac{1}{N\,|D|}\sum_{n}\sum_{i\in D} |\hat x_{n,i} - y_{n,i}|
+  \]
+  \begin{itemize}
+    \item Mean absolute error over all pixels, in mm/h; per member for flow matching.
+    \item Dominated by light rain and dry pixels.
+    \item Used as the \textbf{cost}: how much bulk accuracy a tail gain costs.
+    \item A model with sharper but misplaced peaks pays here twice (double penalty, see later).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Extreme-hour frequency (random set) \ (to 1)}
+  \textbf{Does the model produce extreme hours as often as nature?}
+  \[
+    f = \frac{\frac{1}{N}\sum_{n} \mathbf{1}\{\hat X_n \ge u\}}{\frac{1}{N}\sum_{n} \mathbf{1}\{Y_n \ge u\}}
+  \]
+  \begin{itemize}
+    \item Over all 4{,}096 random patches, not only event patches, so the selection trap does not apply.
+    \item $f=1$: calibrated frequency. $f = 0.17$: extreme hours six times too rare. $f > 1$: too many (false alarms).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Extreme-pixel volume (random set) \ (to 1)}
+  \textbf{Inside the extreme hours, are the cores the right size?}
+  \[
+    V = \frac{\sum_{n} \#\{i : \hat x_{n,i} \ge u\}}{\sum_{n} \#\{i : y_{n,i} \ge u\}}
+  \]
+  \begin{itemize}
+    \item Same as the exceedance ratio, but over all random patches.
+    \item With frequency: $f \approx 1$ and $V \approx 0.4$ means the right number of extreme hours, with cores that are too small.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{ROC area \up: telling events from non-events}
+  \textbf{Can the model rank which patches will exceed 50\,mm/h?}
+  \begin{itemize}
+    \item Forecast score per patch: the predicted peak $s_n$ (flow matching: the mean of the member peaks).
+    \item Event: $e_n = \mathbf{1}\{Y_n \ge u\}$.
+  \end{itemize}
+  \[
+    \mathrm{AUC} = \Pr\bigl(s_n > s_{n'} \,\big|\, e_n = 1,\ e_{n'} = 0\bigr)
+  \]
+  \begin{itemize}
+    \item 0.5 = no skill; 1 = perfect ranking.
+    \item Unchanged by any monotone transform (e.g.\ quantile mapping): it measures \textbf{skill, not calibration}.
+    \item This is the test of ``skill or recalibration?'' Intervals: resampling whole validation days (2{,}000 resamples).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Spread--error ratio \ (to 1)}
+  \textbf{Is the ensemble as uncertain as it should be?}
+  On $z = \log(1 + \text{patch peak})$:
+  \[
+    R = \frac{\sqrt{\frac{1}{N}\sum_n \bigl(\bar z_n - z^{\text{obs}}_n\bigr)^2}}{\sqrt{\frac{M+1}{M}}\ \sqrt{\frac{1}{N}\sum_n s_n^2}}
+  \]
+  $\bar z_n$: ensemble mean; $s_n^2$: ensemble variance across members.
+  \begin{itemize}
+    \item For a calibrated ensemble, the error of the ensemble mean equals $\sqrt{(M+1)/M}$ times the spread, so $R=1$.
+    \item $R > 1$: \textbf{under-dispersed}, too confident. $R<1$: too spread out.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Rank histogram (the ensemble form of the PIT) \ (flat)}
+  \textbf{Where does the observation fall among the members?}
+  \[
+    r_n = \#\{m : \hat X^{(m)}_n < Y_n\} \in \{0, 1, \dots, M\} \quad (\text{ties broken at random})
+  \]
+  \begin{itemize}
+    \item Histogram of $r_n$ over patches. Calibrated: flat at $1/(M+1)$ ($= 6\%$ for $M=16$).
+    \item Pile-up at the right: the observation is above every member too often; members too low and too confident.
+    \item U shape: under-dispersed. Hump: over-dispersed.
+    \item Must be computed on the random set: on patches chosen for their observed extremes it tilts right even for a perfect model.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Failure detector 1: peak ratio}
+  \textbf{Is the model overshooting the observed peaks?}
+  \[
+    \rho = \operatorname{median}_n \frac{\hat X_n}{Y_n}
+  \]
+  \begin{itemize}
+    \item During fine-tuning, checked every epoch on validation batches.
+    \item The run stops if $\rho$ exceeds $1.3\times$ the value of the untouched model.
+    \item A reward that pushes peaks above what was observed is \textbf{gaming} its objective.
+    \item In the evaluation, the same ratio on event patches gives ``median peak / observed''.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Failure detector 2: anisotropy}
+  \textbf{Is the model drawing grid-aligned streaks?}
+  \[
+    \alpha = \frac{\text{mean spectral power in wedges around the } k_x, k_y \text{ axes}}{\text{mean spectral power in wedges around the diagonals}}
+  \]
+  \begin{itemize}
+    \item 2D Fourier transform of each field (Hann window), wavenumbers above $1/4$ of Nyquist, wedges of $\pm 22.5^\circ$, the exact axis lines excluded.
+    \item $\alpha \approx 1$: isotropic. Observed rain: about 1.3--1.8. Much higher: grid-aligned filaments.
+    \item No headline score detects this pathology, so it is a guard (stop above $1.3\times$ the untouched model).
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\section{Results}
+
+\begin{frame}{Both sets side by side: random set (bulk and calibration)}
+  \centering\scriptsize
+  \begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{lccccc}
+    \toprule
+    model & seeds & MAE & CRPS & extreme-hour freq. & extreme-pixel vol. \\
+    \midrule
+    U-Net, MSE & 3 & 0.0435 $\rightarrow$ 0.0437 & = MAE & 0.04 $\rightarrow$ 0.02 & 0.03 $\rightarrow$ 0.01 \\
+    U-Net, MSE + quantile mapping & 1 & 0.0467 $\rightarrow$ 0.0480 & = MAE & 0.39 $\rightarrow$ 0.16 & 0.76 $\rightarrow$ 0.37 \\
+    U-Net, FSS loss & 1 & 0.0453 $\rightarrow$ 0.0455 & = MAE & 1.11 $\rightarrow$ 1.32 & 0.67 $\rightarrow$ 0.49 \\
+    U-Net, Minkowski area only & 1 & 0.0446 $\rightarrow$ 0.0452 & = MAE & 0.32 $\rightarrow$ 0.34 & 0.10 $\rightarrow$ 0.13 \\
+    U-Net, Minkowski & 3 & 0.0458 $\rightarrow$ 0.0458 & = MAE & 0.60 $\rightarrow$ 0.59 & 0.15 $\rightarrow$ 0.15 \\
+    U-Net, tail calibration ($\xi=0.2$) & 1 & 0.0437 $\rightarrow$ 0.0437 & = MAE & 1.26 $\rightarrow$ 1.08 & 0.46 $\rightarrow$ 0.38 \\
+    \midrule
+    FM, no reward & 3 & 0.0553 $\rightarrow$ 0.0550 & 0.0324 $\rightarrow$ 0.0325 & 0.47 $\rightarrow$ 0.17 & 0.29 $\rightarrow$ 0.07 \\
+    FM, no reward + quantile mapping & 1 & 0.0564 $\rightarrow$ 0.0563 & 0.0324 $\rightarrow$ 0.0325 & 1.14 $\rightarrow$ 0.53 & 1.01 $\rightarrow$ 0.39 \\
+    FM, Minkowski reward & 3 & 0.0577 $\rightarrow$ 0.0566 & 0.0322 $\rightarrow$ 0.0323 & 1.43 $\rightarrow$ 0.99 & 0.78 $\rightarrow$ 0.40 \\
+    FM, threshold-weighted CRPS & 1 / 2 & 0.0582 $\rightarrow$ 0.0588 & 0.0315 $\rightarrow$ 0.0315 & 1.34 $\rightarrow$ 0.83 & 0.74 $\rightarrow$ 0.46 \\
+    \bottomrule
+  \end{tabular}
+\end{adjustbox}
+  \vspace{0.6em}
+  \begin{itemize}\small
+    \item The bulk is not the issue: withholding extremes changes MAE by at most 2\% and CRPS by at most 0.3\%.
+    \item The rewards bring the frequency of extreme hours close to 1 with extremes withheld (0.83--0.99); the control is at 0.17.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Both sets side by side: extremes set (tail scores)}
+  \centering\scriptsize
+  \begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{lcccccc}
+    \toprule
+    model & exceedance & hit rate & false alarms & FSS & tail CRPS & kept \\
+    \midrule
+    U-Net, MSE & 0.026 $\rightarrow$ 0.013 & 0.02 $\rightarrow$ 0.01 & 0.00 $\rightarrow$ 0.00 & 0.05 $\rightarrow$ 0.03 & 17.3 $\rightarrow$ 17.1 & 49\% \\
+    U-Net, MSE + QM & 1.066 $\rightarrow$ 0.823 & 0.24 $\rightarrow$ 0.16 & 0.17 $\rightarrow$ 0.09 & 0.44 $\rightarrow$ 0.48 & 28.4 $\rightarrow$ 24.1 & 77\% \\
+    U-Net, FSS loss & 0.437 $\rightarrow$ 0.338 & 0.48 $\rightarrow$ 0.56 & 0.34 $\rightarrow$ 0.42 & 0.60 $\rightarrow$ 0.55 & 20.9 $\rightarrow$ 20.3 & 77\% \\
+    U-Net, area only & 0.165 $\rightarrow$ 0.175 & 0.19 $\rightarrow$ 0.21 & 0.03 $\rightarrow$ 0.07 & 0.41 $\rightarrow$ 0.42 & 17.6 $\rightarrow$ 18.3 & 106\% \\
+    U-Net, Minkowski & 0.139 $\rightarrow$ 0.132 & 0.33 $\rightarrow$ 0.29 & 0.15 $\rightarrow$ 0.14 & 0.31 $\rightarrow$ 0.30 & 18.1 $\rightarrow$ 18.3 & 95\% \\
+    U-Net, tail calib. ($\xi=0.2$) & 0.226 $\rightarrow$ 0.176 & 0.42 $\rightarrow$ 0.42 & 0.56 $\rightarrow$ 0.40 & 0.34 $\rightarrow$ 0.23 & 23.2 $\rightarrow$ 19.9 & 78\% \\
+    \midrule
+    FM, no reward & 0.242 $\rightarrow$ 0.129 & 0.24 $\rightarrow$ 0.11 & 0.25 $\rightarrow$ 0.16 & 0.42 $\rightarrow$ 0.32 & 16.5 $\rightarrow$ 16.7 & 53\% \\
+    FM, no reward + QM & 0.905 $\rightarrow$ 0.482 & 0.47 $\rightarrow$ 0.26 & 0.37 $\rightarrow$ 0.28 & 0.58 $\rightarrow$ 0.56 & 17.4 $\rightarrow$ 16.7 & 53\% \\
+    FM, Minkowski & 0.479 $\rightarrow$ 0.303 & 0.47 $\rightarrow$ 0.32 & 0.47 $\rightarrow$ 0.44 & 0.51 $\rightarrow$ 0.46 & 16.3 $\rightarrow$ 16.4 & 63\% \\
+    FM, threshold-weighted & 0.479 $\rightarrow$ 0.366 & 0.45 $\rightarrow$ 0.33 & 0.43 $\rightarrow$ 0.39 & 0.52 $\rightarrow$ 0.48 & 16.3 $\rightarrow$ 16.3 & 76\% \\
+    \bottomrule
+  \end{tabular}
+\end{adjustbox}
+  \vspace{0.6em}
+  \begin{itemize}\small
+    \item ``Kept'' = exceedance with extremes withheld / with all data. MSE keeps half; Minkowski keeps all, but of a low level.
+    \item The generative rewards keep less in relative terms, but more in absolute terms.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Deterministic U-Net: the area functional keeps the tail}
+  \centering
+  \includegraphics[width=\textwidth]{fig_withheld.png}
+  \slidenote{Blue: all data; orange: extremes withheld. Open circles: gamed at every weight. Log scale, 1 = observed amount.}
+\end{frame}
+
+\begin{frame}{Deterministic U-Net: how to read it}
+  \begin{itemize}
+    \item \textbf{Minkowski keeps its tail}: the fraction kept is 22\% higher than quantile-mapped MSE [95\%: +9\%, +47\%]; area alone 37\% higher [+7\%, +84\%].
+    \item \textbf{Weighted MSE} collapses from 0.12 to 0.008 without extremes: it learns the intensities it is shown, not how they arise.
+    \item \textbf{Quantile mapping} gets the count, not the peaks: median peak 36\% of the observed one, the worst tail CRPS.
+    \item \textbf{FSS loss}: the most tail and the best placement, but FSS is its own objective, false alarms 42\%.
+    \item \textbf{Minkowski side effect}: anisotropy 0.52, a faint diagonal ripple. Area-only does not show it.
+    \item The U-Net still misses most of the tail: the best honest rows reproduce 13--18\% of the observed extreme pixels.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Generative flow matching: two rewards double the extreme rain}
+  \centering\small
+  \begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{lccccc}
+    \toprule
+    reward & seeds & exceedance & false alarms & tail CRPS (withheld) & MAE vs control \\
+    \midrule
+    none (control) & 3 & 0.24 $\rightarrow$ 0.13 & 0.25 $\rightarrow$ 0.16 & 16.74 & -- \\
+    pixel CRPS & 1 & 0.23 $\rightarrow$ 0.17 & 0.23 $\rightarrow$ 0.22 & 16.63 & $-1.2\%$ \\
+    spectral & 1 & 0.21 $\rightarrow$ 0.16 & 0.22 $\rightarrow$ 0.21 & 16.7 & $-2.1\%$ \\
+    FSS (gamed) & 1 & 0.61 $\rightarrow$ 0.34 & 0.63 $\rightarrow$ 0.62 & 16.43 & $+4.2\%$ \\
+    area only (gamed) & 1 & 0.50 $\rightarrow$ 0.36 & 0.47 $\rightarrow$ 0.45 & 16.36 & $+5.8\%$ \\
+    threshold-weighted CRPS & 1 / 2 & 0.48 $\rightarrow$ 0.37 & 0.43 $\rightarrow$ 0.39 & 16.34 & $+5.2\%$ \\
+    Minkowski & 3 & 0.48 $\rightarrow$ 0.30 & 0.47 $\rightarrow$ 0.44 & 16.41 & $+4.3\%$ \\
+    \bottomrule
+  \end{tabular}
+\end{adjustbox}
+  \vspace{0.6em}
+  \begin{itemize}\small
+    \item Minkowski reward: 0.13 $\rightarrow$ 0.30 with extremes withheld, no seed overlaps the control.
+    \item False alarms roughly triple (16\% $\rightarrow$ 44\%). Tail CRPS still improves, by about 2\%.
+    \item Threshold-weighted pixel CRPS matches or beats it with fewer false alarms (third seed stopped on the peak guard).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Flow matching: all scores}
+  \centering
+  \includegraphics[width=\textwidth]{fig_scores.png}
+  \slidenote{First five panels: extremes set. Last two: random set. Bars: seed range.}
+\end{frame}
+
+\begin{frame}{Flow matching: more extremes cost more false alarms}
+  \centering
+  \includegraphics[width=0.92\textwidth]{fig_tradeoff.png}
+  \slidenote{Every reward that adds extreme rain moves up and to the right. Quantile mapping after the fact sits above and to the left of both rewards.}
+\end{frame}
+
+\begin{frame}{What the fields look like (extremes withheld)}
+  \centering
+  \includegraphics[height=0.78\textheight]{fig_panels.png}
+  \slidenote{Patches fixed in an earlier analysis. Flow matching: one member. MSE: 31\,mm/h against an observed 191 in row 1.}
+\end{frame}
+
+\begin{frame}{Quantile mapping the generative model}
+  \textbf{After the fact, no retraining}: map each member's intensities onto the observed distribution of the training data.
+  \vspace{0.4em}
+  \begin{itemize}
+    \item Extremes withheld: exceedance 0.48, against 0.30--0.37 for the rewards.
+    \item Fewer false alarms (0.28 against 0.39--0.44) and the best placement of any generative row (FSS 0.56).
+    \item Loses on tail CRPS (16.7, the control's level, against 16.3--16.4) and hit rate (0.26 against 0.32--0.33).
+    \item On the random set it still makes too few extreme hours (0.53), where the Minkowski reward gets 0.99.
+  \end{itemize}
+  \vspace{0.4em}
+  \textbf{The strongest evidence so far that the rewards act mainly as recalibration.}
+\end{frame}
+
+\begin{frame}{Published baseline: tail calibration of the U-Net}
+  \textbf{Method} (Chang \& Sapsis 2026): add a penalty pulling the distribution of predicted patch maxima towards a reference distribution of maxima.
+  \begin{itemize}\small
+    \item With extremes withheld the reference must be extrapolated: a generalised Pareto tail with shape $\xi$ capped at 0.1 / 0.2 / 0.3. $\xi = 0.2$ comes from independent Swiss gauge data.
+  \end{itemize}
+  \centering\small
+  \begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{lcccc}
+    \toprule
+    U-Net, extremes withheld (whole val.\ set) & exceedance & hit rate & FSS & MAE \\
+    \midrule
+    MSE (3 seeds) & 0.048--0.072 & 0.01--0.02 & 0.21--0.28 & 0.0439--0.0445 \\
+    Minkowski & 0.165 & 0.29 & 0.39 & 0.0465 \\
+    tail calibration, $\xi=0.2$ & 0.195 & 0.36 & 0.27 & 0.0441 \\
+    tail calibration, $\xi=0.3$ & 0.454 & 0.45 & 0.50 & 0.0442 \\
+    \bottomrule
+  \end{tabular}
+\end{adjustbox}
+  \begin{itemize}\small
+    \item At $\xi=0.2$: as much tail as Minkowski at no MAE cost, but worse placement.
+    \item $\xi = 0.3$ looks best and must not be chosen on these numbers: picking $\xi$ by validation tunes on the withheld extremes.
+    \item Oracle reference (sees the withheld extremes): more tail (0.29) but a worse tail CRPS (24.4 against 19.9).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{The pixel reward: the threshold weights do the work}
+  Same scoring rule (ensemble CRPS per pixel), with and without threshold weights $\propto 1/P(\text{rain} \ge \text{threshold})$, at the same gradient size:
+  \begin{itemize}
+    \item unweighted: validation reward flat for 10 epochs, exceedance 0.17 vs 0.13 (control);
+    \item weighted: exceedance 0.35--0.38 vs 0.13.
+  \end{itemize}
+  Same mechanism that limits Minkowski: almost all pixels are light, so an unweighted score spends its gradient where the model is already good.
+  \vspace{0.4em}
+
+  \textbf{Literature}: weighted-CRPS training exists, but only for single-station wind (Wessel et al.\ 2025, two papers; Hakvoort et al.\ 2025). The score is proper (Allen, Ginsbourger \& Ziegel 2022). We found \textbf{no spatial generative precipitation model} trained this way.
+  \slidenote{Not excluded: the unweighted reward's weight may have been too small. A run at 10$\times$ would tell.}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\section{Why, and how much}
+
+\begin{frame}{Why plain training loses the tail}
+  \begin{itemize}
+    \item MSE is minimised by the \textbf{conditional mean}: $\hat x = \mathbb{E}[\,y \mid \text{coarse input}\,]$.
+    \item The 25\,km input does not say where inside a cell a core sits, so the mean averages over the plausible positions.
+    \item Limit with unknown position: a 100\,mm/h core over 4 of the $\sim$156 fine pixels of a cell becomes
+    \[ 100 \times 4/156 \approx 2.6\ \text{mm/h} \ \text{spread over the cell.} \]
+    \item Any loss whose optimum is one value per pixel shrinks peaks this way (MAE: median; quantile loss: a quantile).
+    \item Weighted MSE shifts the optimum up only where training contains those intensities, hence its collapse without extremes.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Why a structural term helps the U-Net}
+  \textbf{The area channel is a Wasserstein distance} (derived; checked numerically, ratio 0.9991):
+  \[
+    A(u) = |D|\,\bigl(1 - F(u)\bigr) \;\Rightarrow\; \int \bigl|A_{\hat x}(u) - A_y(u)\bigr|\,du = |D|\int \bigl|F_{\hat x}(u) - F_y(u)\bigr|\,du$$
+    $$= |D|\; W_1(F_{\hat x}, F_y)
+  \]
+  $F$: the pixel-intensity distribution of the patch. So the term asks for the \textbf{right intensity distribution} and ignores where it sits.
+  \begin{itemize}
+    \item MSE charges a sharp core in the wrong place \textbf{twice} (where it is, and where it should be): it prefers a blur.
+    \item The combined loss settles on sharper cores near the most likely position.
+    \item Prediction: better ranking, not only more amount. Observed: ROC area 0.78 (MSE) $\rightarrow$ 0.83--0.85, $+0.06$ [$+0.04$, $+0.08$].
+    \item Price: misplaced sharp peaks cost tail CRPS ($+7\%$) and MAE ($+2$--$5\%$).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Toy model: sharpening is a trade against accuracy}
+  A 100\,mm/h core sits at one of $K$ equally likely positions. Predict to minimise $\mathrm{MSE} + \lambda\cdot(\text{area term})$:\par
+  \vspace{0.4em}
+  \centering\small
+  \begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{lcccc}
+    \toprule
+    & \multicolumn{4}{c}{predicted peak (mm/h) at MSE cost} \\
+    \midrule
+    $K = 16$ (position unknown) & 12.5 (0\%) & 17.5 ($+2\%$) & 27.5 ($+15\%$) & 62.5 ($+42\%$) \\
+    $K = 4$ (position narrowed) & 50 (0\%) & 55 ($+1\%$) & 65 ($+10\%$) & 98 ($+73\%$) \\
+    \bottomrule
+  \end{tabular}
+\end{adjustbox}
+  \vspace{0.6em}
+  \begin{itemize}\raggedright
+    \item Sharpening is cheap only where the input already partly locates the core.
+    \item The real U-Net (peaks about $2.5\times$ MSE's at $+5\%$ MAE) behaves like $K=4$.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Why rewards help the generative model only a little}
+  \begin{itemize}
+    \item Flow matching learns the whole conditional distribution, so it does not average peaks away: its ROC area (0.83--0.85) already equals the structural U-Net's.
+    \item Every reward is a \textbf{proper} score: the true distribution is optimal for it too. With unlimited capacity and data a reward would change nothing.
+    \item It acts on which errors a finite model accepts: the flow-matching loss weights errors by how often they occur, so the rare tail is underfit. A tail-weighted reward moves effort there.
+  \end{itemize}
+  \vspace{0.4em}
+  \textbf{Prediction}: better tail calibration, same ranking. \textbf{Observed}:
+  \begin{itemize}
+    \item ROC area change $-0.003$ to $+0.009$, every interval includes zero;
+    \item tail CRPS $-1.9\%$ [1.1, 2.7] (Minkowski) and $-2.4\%$ [1.4, 3.4] (threshold-weighted), extremes withheld.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{The rewards work by calibrating the ensemble (random set)}
+  \centering\small
+  \begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{lcccc}
+    \toprule
+    flow matching (all data / withheld) & extreme-hour freq. & extreme-pixel vol. & error / spread & obs.\ above all members \\
+    \midrule
+    calibrated & 1 / 1 & 1 / 1 & 1 / 1 & 6\% / 6\% \\
+    no reward & 0.47 / 0.17 & 0.29 / 0.07 & 1.29 / 1.37 & 13\% / 14\% \\
+    Minkowski reward & 1.43 / 0.99 & 0.78 / 0.40 & 0.93 / 0.95 & 5\% / 5\% \\
+    threshold-weighted & 1.34 / 0.83 & 0.74 / 0.46 & 0.96 / 1.21 & 5\% / 7\% \\
+    \bottomrule
+  \end{tabular}
+\end{adjustbox}
+  \vspace{0.6em}
+  \begin{itemize}\small
+    \item The control is too dry in its extremes and too confident.
+    \item The rewards fix the frequency and the spread. With all data they overshoot (1.3--1.4$\times$): the false alarms.
+    \item They do not add discrimination (ROC area unchanged): recalibration, not skill.
+    \item What is left: core size. Extreme-pixel volume 0.40--0.46$\times$ with extremes withheld.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Rank histograms of the patch peak (random set)}
+  \centering
+  \includegraphics[width=\textwidth]{fig_rank_hist.png}
+  \slidenote{Calibrated = flat (dotted). The control piles up on the right; both rewards flatten it. The spike at rank 0 is drizzle where none was observed, the same in every model.}
+\end{frame}
+
+\begin{frame}{How meaningful is the improvement?}
+  \centering\small
+  \begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{p{0.38\textwidth}p{0.36\textwidth}p{0.17\textwidth}}
+    \toprule
+    claim & evidence & strength \\
+    \midrule
+    Structural losses improve the U-Net's ranking of extreme events & ROC area $+0.06$ to $+0.07$, intervals exclude zero & strong on validation \\
+    They keep their tail when extremes are withheld & kept 22--37\% more than quantile-mapped MSE & moderate (1 seed for some) \\
+    Generative rewards add extreme rain & 0.13 $\rightarrow$ 0.30, no seed overlap & strong (at 16 steps) \\
+    \ldots\ a net gain, not just a trade & tail CRPS $-1.9\%$ and $-2.4\%$ & real but small \\
+    \ldots\ and they add discrimination & ROC area unchanged & not supported \\
+    \bottomrule
+  \end{tabular}
+\end{adjustbox}
+  \vspace{0.6em}
+  \raggedright
+  Deterministic: a gain in \textbf{skill}, paid for with accuracy. Generative: mostly a \textbf{correction} of an under-dispersed tail, paid for in false alarms.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\section{Is it the setup?}
+
+\begin{frame}{Is the under-production a setup problem?}
+  \textbf{Expected part}: the flow-matching loss is a squared error averaged over all pixels, so rare intense pixels carry little weight.
+  \vspace{0.4em}
+
+  \textbf{Candidate setup causes}:
+  \begin{enumerate}
+    \item \textbf{Sampler resolution}: confirmed as a large part of the gap (next slide).
+    \item \textbf{Residual scaling}: one global scale $\sigma_r$ for the residual. A toy test says it costs some tail at large zoom, but not most of the gap.
+    \item \textbf{Checkpoint selection}: the base model was chosen on a validation loss dominated by light rain. Not yet tested.
+  \end{enumerate}
+  \vspace{0.4em}
+  Still to do: the same scores on training patches (underfitting or generalisation?), and peak-location spread against error.
+\end{frame}
+
+\begin{frame}{Sampler steps: the 16-step sampler cuts the control's peaks}
+  \centering
+  \includegraphics[width=\textwidth]{fig_sampler.png}
+  \begin{itemize}\small
+    \item At 16 steps the reward doubles the extreme rain; at a matched 64 steps it adds only a quarter (0.31 vs 0.25).
+    \item It still improves tail CRPS by 1.6\% and hit rate by half, with more false alarms (0.44 vs 0.35).
+    \item All other generative rows use 16 steps: fair between rows, but they overstate the reward against a well-sampled control.
+  \end{itemize}
+  \slidenote{One seed, extremes withheld, extremes set. 16 members at 16 steps, 8 at 32 and 64; scores average the members.}
+\end{frame}
+
+\begin{frame}{Toy test: generate the residual or the whole field?}
+  Synthetic $32\times32$ rain: light background + rare, heavy-tailed cores. Input = block average at zoom 4, 8 or 16. Regime matched to our data. Same network, budget and sampler; 2 seeds.\par
+  \vspace{0.3em}
+  \centering\scriptsize
+  \begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{clccccc}
+    \toprule
+    zoom & model & extreme pixels & peak height & truth above all & CRPS & block mass error \\
+    \midrule
+    4 & full field & 0.93 & 0.96 & 11\% & 0.022 & 0.28 \\
+    4 & residual, one scale & 0.99 & 0.97 & 7\% & 0.007 & 0.02 \\
+    8 & full field & 0.80 & 0.86 & 14\% & 0.054 & 0.31 \\
+    8 & residual, one scale & 0.82 & 0.87 & 16\% & 0.045 & 0.07 \\
+    8 & residual, per-pixel scale & 0.98 & 1.11 & 6\% & 0.045 & 0.10 \\
+    16 & full field & 0.73 & 0.67 & 20\% & 0.105 & 0.33 \\
+    16 & residual, one scale & 0.61 & 0.63 & 27\% & 0.097 & 0.13 \\
+    16 & residual, per-pixel scale & 0.92 & 0.94 & 15\% & 0.097 & 0.18 \\
+    \bottomrule
+  \end{tabular}
+\end{adjustbox}
+  \vspace{0.3em}
+  \begin{itemize}\small\raggedright
+    \item \textbf{Keep the residual}: better bulk at every zoom; tail behind only at zoom 16 (ours: 12.5).
+    \item A per-pixel scale recovers most of the tail, but needs a floor (diverged in one seed).
+    \item Toy under-dispersion $\le 1.5$ vs 2.3--4.2 in the real model: residual vs full explains little of our gap.
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\section{Wrap-up}
+
+\begin{frame}{How much room is left?}
+  \begin{itemize}
+    \item \textbf{Amount: large and reachable.} The number of extreme hours is now right; their size is not (volume 0.40--0.46$\times$ with extremes withheld). Needs larger, more intense cores, not better placement.
+    \item \textbf{Placement: probably close to the model's own limit.} A perfect-model test (one member treated as the truth) gives a ROC ceiling of 0.87--0.92 against an actual 0.83--0.86.
+    \item \textbf{False alarms are the binding constraint.} Both rewards buy amount with false alarms at a near-fixed exchange rate. A real step forward moves that curve rather than sliding along it.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Method lessons}
+  \begin{itemize}
+    \item \textbf{The safety guard was too noisy.} 20 batches, one member: streak stops were mostly noise. Now 100 batches; every earlier stop re-run.
+    \item \textbf{A weighted reward silently produced NaNs.} No training pixels at the top threshold $\Rightarrow$ weight $1/P = \infty$. The guard now stops on any non-finite value.
+    \item \textbf{A fair trial for every rival}: same weighting rule, same two lower weights, before calling it gamed.
+    \item \textbf{Better-looking numbers we did not trust}: the spectral loss's single-pixel spikes, the Minkowski ripple, and the heaviest assumed tail. Flagged, not counted.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Caveats and what is still arriving}
+  \textbf{Caveats}
+  \begin{itemize}
+    \item Validation only; test set untouched.
+    \item Most rival rows have one seed: differences smaller than the control's seed spread (0.21--0.29) are not results.
+    \item The generative comparison uses a 16-step sampler that is not converged.
+  \end{itemize}
+  \vspace{0.4em}
+  \textbf{Still arriving}
+  \begin{itemize}
+    \item tail-calibration oracle on the whole validation set (tonight);
+    \item area-only reward at 1/3 weight, all data (Thursday);
+    \item two statistics no loss enforces: mean intensity above each threshold, and the share of rain mass above it (Thursday afternoon).
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Questions for discussion}
+  \begin{enumerate}
+    \item \textbf{Is the threshold-weighted pixel reward the better tail reward, or a complement to the Minkowski reward?} A combined run at half weights would answer it.
+    \item How much false alarm is acceptable for more extremes? Tail CRPS improves only about 2\%.
+    \item Should the tail-calibration term be tried as a reward on the generative model? One run at $\xi=0.2$, about 14\,h of GPU time.
+    \item Which sampler setting should the generative comparison use? Re-scoring every row at 64 steps costs about $4\times$ the evaluation time, and decides how large the rewards' real contribution is.
+  \end{enumerate}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\appendix
+\section{Backup}
+
+\begin{frame}{Backup: more on the Minkowski functionals}
+  \begin{itemize}\small
+    \item \textbf{They contain the patch maximum}: $\max_i x_i \ge u \iff A(u) > 0$. On all 5{,}120 validation patches and every level from 5 to 79\,mm/h, $\chi(u) \ge 1$ exactly when the maximum reached $u$.
+    \item \textbf{Connectivity counts cores}: on patches above 50--79\,mm/h, $\mathbb{E}[\chi]/P(\max \ge u) \approx 2$, i.e.\ about two separate cores per extreme hour.
+    \item \textbf{Complete within a class} (Hadwiger): every continuous, additive, motion-invariant shape measure in 2D is a combination of $A$, $P$, $\chi$.
+    \item \textbf{Perimeter sees roughness}: for Gaussian fields, $\mathbb{E}[P(u)]$ and $\mathbb{E}[\chi(u)]$ depend on small-scale roughness that the histogram cannot see.
+    \item \textbf{Limits}: not strictly proper on fields (can be gamed by fragmented filaments); no position information; 83\% of the gradient comes from thresholds $\le 0.28$\,mm/h.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Backup: would coupling threshold-weighted CRPS and Minkowski work?}
+  Both start from the same object, the exceedance indicator $\mathbf{1}\{x_i \ge u\}$:
+  \[
+    \mathrm{CRPS}(F,y) = \int \mathrm{BS}_u\, du, \qquad \mathrm{BS}_u = \bigl(F(u) - \mathbf{1}\{y \le u\}\bigr)^2 \quad\text{(Brier score of exceedance)}
+  \]
+  \begin{itemize}
+    \item Weighted CRPS: integrates over thresholds with rare ones weighted up, pixel by pixel.
+    \item Area channel: sums the same indicators over the patch first, then compares totals.
+    \item Same aim on \textbf{amount}. They differ in what they forgive: CRPS penalises a correct core in the wrong place; Minkowski ignores position but sees shape.
+    \item Expectation (inference): the amount gains will not add up; position and shape information may.
+    \item Fair test: both at half weight, extremes withheld, judged on ROC area and tail CRPS.
+  \end{itemize}
+\end{frame}
+
+\end{document}
