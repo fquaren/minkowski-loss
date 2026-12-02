@@ -1,0 +1,3 @@
+fsstr_cut_s42 GAMED_AT_ALL_WEIGHTS parity 2.7, w/3, w/10
+evaluated: parity-weight checkpoint at abort, FMg3_fsstr_cut_s42_20261127_123120
+fsstr_cut_s42 ABORT runs/sr_fm_minkowski/FMg3_fsstr_cut_s42_20261127_123120 2.7 epochs=1  peak ratio 1.269 > 1.172 

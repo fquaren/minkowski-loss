@@ -1,0 +1,3 @@
+areatr_cut_s42 GAMED_AT_ALL_WEIGHTS parity 28, w/3, w/10
+evaluated: parity-weight checkpoint at abort, FMtr_areatr_cut_s42_20261127_123030
+areatr_cut_s42_rerun ABORT runs/sr_fm_minkowski/FMtr_areatr_cut_s42_20261127_123030 28 epochs=4  peak ratio 1.257 > 1.172 
