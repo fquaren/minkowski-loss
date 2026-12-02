@@ -1,0 +1,19 @@
+model                arm    n    AUC        dAUC vs ref [95%]  twCRPS         dtw vs ref % [95%]
+U-Net MSE            full   3  0.774              (reference)   17.29                (reference)
+U-Net area only      full   1  0.842  +0.069 [+0.050, +0.087]   17.59   +1.7% [-2.6, +5.1]
+U-Net Minkowski      full   3  0.848  +0.074 [+0.055, +0.093]   18.07   +4.5% [+0.2, +7.6]
+U-Net FSS loss       full   1  0.848  +0.075 [+0.050, +0.100]   20.88  +20.8% [+12.1, +30.4]
+U-Net MSE + QM       full   1  0.776  +0.002 [-0.003, +0.007]   28.36  +64.0% [+33.4, +103.2]
+FM control           full   3  0.849              (reference)   16.48                (reference)
+FM pixel CRPS        full   1  0.849  -0.000 [-0.008, +0.008]   16.50   +0.1% [-1.6, +2.0]
+FM tw-pixel CRPS     full   1  0.856  +0.007 [-0.005, +0.021]   16.25   -1.4% [-2.5, +0.0]
+FM Minkowski         full   3  0.848  -0.001 [-0.010, +0.007]   16.29   -1.2% [-2.7, +0.1]
+U-Net MSE            cut    3  0.776              (reference)   17.12                (reference)
+U-Net area only      cut    1  0.836  +0.060 [+0.040, +0.079]   18.25   +6.6% [+2.3, +10.8]
+U-Net Minkowski      cut    3  0.833  +0.057 [+0.039, +0.075]   18.29   +6.9% [+4.3, +9.7]
+U-Net FSS loss       cut    1  0.836  +0.059 [+0.035, +0.084]   20.26  +18.4% [+12.9, +25.0]
+U-Net MSE + QM       cut    1  0.773  -0.003 [-0.008, +0.001]   24.07  +40.6% [+18.3, +64.4]
+FM control           cut    3  0.826              (reference)   16.74                (reference)
+FM pixel CRPS        cut    1  0.823  -0.003 [-0.012, +0.005]   16.63   -0.6% [-1.2, -0.2]
+FM tw-pixel CRPS     cut    2  0.832  +0.006 [-0.002, +0.014]   16.34   -2.4% [-3.4, -1.4]
+FM Minkowski         cut    3  0.835  +0.009 [-0.001, +0.019]   16.41   -1.9% [-2.7, -1.1]
