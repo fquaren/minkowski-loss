@@ -1499,6 +1499,31 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
             tag the queue picks, and the fss row to its bracket tag. Interim build with s42 minktr (scratch only, not
             written to `eval_results/tables`): ΔExc +7% [-7, +37] against the full-grid row's -23% [-33, -2]; one seed.
       - [ ] Any FM queue must refuse to evaluate a guard-aborted run (the trunc and G3 queues already do).
+- [ ] **Skill or recalibration? FM tail diagnostics (added 2026-12-02, researcher: "plan for this").** Readings so far
+      (`notes/results_2026-12-03/{significance,perfect_model}.py`, tables in `notes/results_2026-12-03/tables/`;
+      valext, u 50.1, day-block B 2000):
+      - U-Net: ROC area of "patch peak >= u" from the predicted peak rises +0.06 to +0.07 for area / Minkowski / FSS
+        (intervals exclude 0, both arms); MSE + QM unchanged (monotone map: the known answer). Tail CRPS +7% (cut).
+      - FM rewards: ROC area unchanged (-0.003 to +0.009, intervals include 0); tail CRPS -1.9% [1.1, 2.7] minktr,
+        -2.4% [1.4, 3.4] tw-pixel (cut arm), ~-1% n.s. full. **So the FM gain is mostly recalibration, paid for in
+        false alarms** (researcher: note it down).
+      - Perfect-model ceiling (member j as truth, mean of the others as forecast): minktr actual 0.835-0.848 vs
+        ceiling 0.867-0.875; tw-pixel 0.826-0.856 vs 0.89-0.92; control's 0.93-0.96 is inflated (model event rate
+        0.025-0.058 vs observed 0.183). Spread-error ratio of log(1 + patch peak) (1 = calibrated): control 2.3 / 2.9
+        (full / cut; 2.9 / 4.2 on events), minktr 1.3 / 1.5, tw-pixel 1.5 / 2.1: overconfident and biased low.
+      To do, in order:
+      1. Sampler resolution: clean FM (both arms) and minktr s42 with heun-32 and heun-64 against heun-16 on valext,
+         new tags (`--steps`). DECISIONS §11 lost 46% of median peak going heun-16 -> euler-8; heun-16 was never
+         compared upwards. -> verify: startup line shows the step count; if exceedance / peak rise materially, the
+         under-dispersion is partly the sampler, and every FM row needs the converged setting.
+      2. In-sample check: control and minktr on a 1,024-patch train subset with extremes (same selection rule as
+         valext) -> exceedance / spread-error on train vs val separates underfitting from generalisation.
+      3. Peak-location spread vs error: store per member the argmax position (and the observed one) in
+         `eval_extremes.py`; calibrated = member-to-obs distance ~ sqrt((M+1)/M) x member-to-member distance.
+         Needs a re-eval of the rows in question (FM control, minktr, tw-pixel).
+      Toy and data checks behind the doc's "mathematical case" section: `toy_double_penalty.py`, `euler_check.py`
+      (chi(u) >= 1 exactly when the observed patch max >= u, on all 5,120 val patches, 5-79 mm/h; E[chi] / P(max >= u)
+      ~2 at 50-79 mm/h).
 
 **G4. Scorecard v2**
 - [ ] Rows: MSE, MSE + QM, wmse, quantile, area-only, windowed spectral, fss, Minkowski | FM clean, FM + QM,

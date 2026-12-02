@@ -1,0 +1,15 @@
+model              arm  actual AUC  perfect-model AUC   event rate obs / model
+FM control         full      0.849              0.925       0.183 / 0.058
+FM control         cut       0.826              0.961       0.183 / 0.025
+FM Minkowski       full      0.848              0.875       0.183 / 0.161
+FM Minkowski       cut       0.835              0.867       0.183 / 0.104
+FM tw-pixel CRPS   full      0.856              0.893       0.183 / 0.145
+FM tw-pixel CRPS   cut       0.826              0.924       0.183 / 0.092
+
+model              arm   spread-error ratio, all  on events
+FM control         full                     2.28       2.86
+FM control         cut                      2.88       4.16
+FM Minkowski       full                     1.33       1.64
+FM Minkowski       cut                      1.53       2.23
+FM tw-pixel CRPS   full                     1.47       1.81
+FM tw-pixel CRPS   cut                      2.08       2.66
