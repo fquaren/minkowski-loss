@@ -33,12 +33,13 @@ U = 50.1
 DET = [("MSE", ["mse_s42", "mse_s43", "mse_s44"]), ("MSE + QM", ["mse_qm_s42"]), ("wMSE", ["wmse_s42"]),
        ("quantile", ["quantile_s42"]), ("FSS", ["fss_s42"]), ("spectral (Hann) †", ["spectralhann0.051_s42"]),
        ("area only", ["area_s42"]), ("Minkowski", ["mink_s42", "mink_s43", "mink_s44"])]
-# FM s44: the full-arm control and Minkowski runs are 1-epoch models (guard abort, EXPERIMENTS G3 2026-11-25),
-# so s44 is left out of both FM rows until it is retrained.
-GEN = [("FM clean", ["fm_clean"]), ("FM control", ["fm_ctl_s42", "fm_ctl_s43"]),
+# FM s44: the full-arm Minkowski run is a 1-epoch model (guard abort, EXPERIMENTS G3 2026-11-25), so s44 stays out
+# of FM + Minkowski; the control s44 full was retrained (2026-11-30). ‡: gamed at every bracket weight, scored at the
+# parity-weight checkpoint at abort (researcher 2026-12-01).
+GEN = [("FM clean", ["fm_clean"]), ("FM control", ["fm_ctl_s42", "fm_ctl_s43", "fm_ctl_s44"]),
        ("FM + pixel ES", ["fm_g3_pixel@s42"]), ("FM + tw-pixel ES", ["fm_g3_pixeltwtr@s42"]),
-       ("FM + FSS", ["fm_g3_fsstr@s42"]), ("FM + spectral (Hann) †", ["fm_g3_spectralhann@s42"]),
-       ("FM + area only", ["fm_g3_area@s42"]), ("FM + Minkowski", ["fm_mink_s42", "fm_mink_s43"]),
+       ("FM + FSS ‡", ["fm_g3_fsstr@s42"]), ("FM + spectral (Hann) †", ["fm_g3_spectralhann@s42"]),
+       ("FM + area only ‡", ["fm_areatr@s42"]), ("FM + Minkowski", ["fm_mink_s42", "fm_mink_s43"]),
        ("FM + Minkowski (grid < 50.1)", ["fm_minktr@s42", "fm_minktr@s43", "fm_minktr@s44"])]
 # (block, rows, bulk baseline for ΔMAE, interaction baseline, pre-stated interaction baseline reported in the appendix)
 # U-Net interaction baseline: MSE + QM, not MSE (researcher 2026-11-24, DECISIONS §49): the MSE exceedance ratio is so
