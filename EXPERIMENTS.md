@@ -1511,6 +1511,22 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
         ceiling 0.867-0.875; tw-pixel 0.826-0.856 vs 0.89-0.92; control's 0.93-0.96 is inflated (model event rate
         0.025-0.058 vs observed 0.183). Spread-error ratio of log(1 + patch peak) (1 = calibrated): control 2.3 / 2.9
         (full / cut; 2.9 / 4.2 on events), minktr 1.3 / 1.5, tw-pixel 1.5 / 2.1: overconfident and biased low.
+        **Correction (same day): valext is selected on the observation, so its rank and spread-error statistics are
+        biased towards "observation too high" even for a calibrated model (forecaster's dilemma); the same holds for
+        the conditional exceedance ratio, whose calibrated value is below 1.** On valsub (4,096 random patches;
+        `tables/perfect_model_valsub.txt`, `make_rank_hist.py` -> `fig_rank_hist.png`), full / cut:
+        extreme-hour frequency (patch peak >= 50.1, model / obs) control 0.47 / 0.17, minktr 1.43 / 0.99, tw-pixel
+        1.34 / 0.83; extreme-pixel volume (model / obs, all patches) control 0.29 / 0.07, minktr 0.78 / 0.40,
+        tw-pixel 0.74 / 0.46; patch-peak spread-error ratio control 1.29 / 1.37, minktr 0.93 / 0.95, tw-pixel
+        0.96 / 1.21; observed peak above all 16 members (calibrated 6%) control 13% / 14%, minktr 5% / 5%, tw-pixel
+        5% / 7%. Reading: the rewards fix the frequency and spread of extreme hours (recalibration); the remaining
+        gap is core size (pixel volume 0.40-0.46 withheld). Rank-0 spike in every model = drizzle where none was
+        observed. Doc section "The rewards work by calibrating the ensemble" and Figure 5.
+      *Sampler test launched 2026-12-02 13:57 on node40 GPU 2* (`logs/node40/sampler_steps.py`, log
+      `logs/node40/steps_20261202_135730.log`): ctl s42 cut and minktr s42 cut, heun 32 then 64 steps, M = 8,
+      valext, into `radar-day-exclusion/eval_results/extremes/v4adv_valext_steps/<lab>_heun{32,64}_m8`; then it
+      rejoins the `_ts` re-evals. Startup checked: "(heun, 32 steps, M=8)", sigma_r from config. GPU 2 was taken
+      from the `_ts` re-evals: its in-progress job (fm_ctl_s44_cut sub) was stopped and its claim released.
       To do, in order:
       1. Sampler resolution: clean FM (both arms) and minktr s42 with heun-32 and heun-64 against heun-16 on valext,
          new tags (`--steps`). DECISIONS §11 lost 46% of median peak going heun-16 -> euler-8; heun-16 was never
