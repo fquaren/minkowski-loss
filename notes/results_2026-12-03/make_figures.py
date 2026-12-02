@@ -29,9 +29,12 @@ UNET = [
     ("FSS loss", {a: [f"fss_s42_{a}"] for a in C}, False),
     ("Minkowski: area only", {a: [f"area_s42_{a}"] for a in C}, False),
     ("Minkowski: all three", {a: [f"mink_s{s}_{a}" for s in S3] for a in C}, False),
+    ("tail calibration (withheld: ξ = 0.2)", {"full": ["eta_gpd_s42_full"], "cut": ["eta_xi0.2_s42_cut"]}, False),
+    ("tail calibration, oracle reference", {"cut": ["eta_oracle_s42_cut"]}, False),
 ]
 FM = [
     ("no reward (control)", {a: [f"fm_ctl_s{s}_{a}" for s in S3] for a in C}, False),
+    ("no reward + quantile mapping", {a: [f"fm_clean_qm_{a}"] for a in C}, False),
     ("pixel CRPS", {a: [f"fm_g3_pixel_{a}_s42"] for a in C}, False),
     ("spectral", {a: [f"fm_g3_spectralhann_{a}_s42"] for a in C}, False),
     ("FSS", {a: [f"fm_g3_fsstr_{a}_s42"] for a in C}, True),
@@ -90,7 +93,7 @@ def fig_withheld():
         ax.set_xscale("log"); ax.set_xlim(0.003, 1.5)
         ax.axvline(1, color=MUTED, lw=0.8, ls=":")
         ax.set_title(title, fontsize=10.5, color=INK, loc="left")
-        ax.set_xlabel("exceedance ratio (predicted / observed pixels > 50 mm/h; 1 = right amount)",
+        ax.set_xlabel("exceedance ratio (predicted / observed pixels > 50 mm/h)",
                       fontsize=8.5, color=MUTED)
         style(ax)
     legend(fig, [plt.Line2D([], [], marker="o", ls="", mfc="white", mec=MUTED, mew=1.8, ms=8,
@@ -107,7 +110,8 @@ LABEL_OFF = {("threshold-weighted pixel CRPS", "full"): ((-8, -13), "right"),
              ("Minkowski: area only", "cut"): ((8, 6), "left"),
              ("pixel CRPS", "full"): ((-8, 4), "right"), ("spectral", "full"): ((8, -13), "left"),
              ("pixel CRPS", "cut"): ((8, 4), "left"), ("spectral", "cut"): ((8, -4), "left"),
-             ("no reward (control)", "cut"): ((8, -13), "left")}
+             ("no reward (control)", "cut"): ((8, -13), "left"),
+             ("no reward + quantile mapping", "full"): ((-8, 4), "right")}
 
 
 def fig_tradeoff():
@@ -127,16 +131,16 @@ def fig_tradeoff():
             ax.annotate(name + (" (gamed)" if gamed else ""), (x, y), xytext=off, textcoords="offset points",
                         fontsize=8, color=INK, ha=ha)
         ax.set_title(title, fontsize=10, color=INK, loc="left")
-        ax.set_xlim(0.1, 0.7); ax.set_ylim(0.08, 0.65)
+        ax.set_xlim(0.1, 0.7); ax.set_ylim(0.05, 0.98)
         ax.set_xlabel("false-alarm ratio: predicted events that did not happen", fontsize=8.5, color=MUTED)
         ax.grid(color=GRID, lw=0.8); ax.set_axisbelow(True)
         for s in ("top", "right"):
             ax.spines[s].set_visible(False)
         ax.tick_params(colors=MUTED, labelsize=8.5)
     axes[0].set_ylabel("exceedance ratio (predicted / observed\npixels above 50 mm/h)", fontsize=8.5, color=MUTED)
-    fig.suptitle("Flow matching: the rewards that add extreme rain also add false alarms "
-                 "(16 members averaged; bars = seed range)", x=0.01, ha="left", fontsize=11, color=INK)
-    fig.tight_layout(rect=(0, 0, 1, 0.93))
+    fig.suptitle("Flow matching: the rewards that add extreme rain also add false alarms;\nquantile mapping "
+                 "after the fact adds more with fewer (16 members averaged; bars = seed range)", x=0.01, ha="left", fontsize=11, color=INK)
+    fig.tight_layout(rect=(0, 0, 1, 0.90))
     fig.savefig(f"{OUT}/fig_tradeoff.png", dpi=170, facecolor="white"); plt.close(fig)
 
 
