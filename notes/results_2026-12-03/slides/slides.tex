@@ -41,6 +41,10 @@
   \textbf{Fair summary:} fine-tuning corrects the generative model's under-production of extreme rain. It is a real but mostly calibration gain, and it does not yet make the model better at knowing \emph{when and where} extremes happen.
 \end{frame}
 
+\begin{frame}{Outline}
+  \tableofcontents
+\end{frame}
+
 % ---------------------------------------------------------------------------
 \section{Setup}
 
@@ -65,6 +69,29 @@
     \item ``Extreme'' throughout: above $u = 50.1$\,mm/h.
     \item Everything shown is on validation data. The test set is untouched.
   \end{itemize}
+\end{frame}
+
+\begin{frame}{Two models}
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Deterministic U-Net}
+      \begin{itemize}
+        \item One prediction per input.
+        \item Trained with MSE plus one auxiliary loss:
+        \[ L = L_{\text{MSE}} + \lambda\, L_{\text{aux}}. \]
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Generative flow matching}
+      \begin{itemize}
+        \item Draws an ensemble of 16 plausible 2\,km fields.
+        \item Generates the residual on top of the U-Net mean: $x = \mu + \sigma_r\, r$.
+        \item Trained normally, then \textbf{fine-tuned with a reward}: the reward's gradient is back-propagated through the sampler, as in DRaFT (Clark et al., ICLR 2024, arXiv:2309.17400).
+        \item Every reward is a proper ensemble score, so it rewards both accuracy and the right spread.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \slidenote{``Control'' = the same fine-tuning with the reward switched off, so any difference is the reward's.}
 \end{frame}
 
 \begin{frame}{The structural loss: Minkowski functionals}
@@ -156,27 +183,39 @@
   \slidenote{The weights and ranks depend on the observation only, so the score stays proper. This form puts 41\% of the gradient on pixels above 20\,mm/h (framework slides).}
 \end{frame}
 
-\begin{frame}{Two models}
+\begin{frame}{The rivals, and a fair trial for each}
   \begin{columns}[T]
     \begin{column}{0.48\textwidth}
-      \textbf{Deterministic U-Net}
-      \begin{itemize}
-        \item One prediction per input.
-        \item Trained with MSE plus one auxiliary loss:
-        \[ L = L_{\text{MSE}} + \lambda\, L_{\text{aux}}. \]
+      \textbf{U-Net auxiliary losses}
+      \begin{itemize}\footnotesize\setlength{\itemsep}{0pt}
+        \item MSE alone
+        \item MSE + quantile mapping (after training)
+        \item weighted MSE
+        \item quantile loss
+        \item spectral loss
+        \item FSS loss
+        \item Minkowski: area only
+        \item Minkowski: all three functionals
+        \item tail calibration (published baseline)
       \end{itemize}
     \end{column}
     \begin{column}{0.48\textwidth}
-      \textbf{Generative flow matching}
-      \begin{itemize}
-        \item Draws an ensemble of 16 plausible 2\,km fields.
-        \item Generates the residual on top of the U-Net mean: $x = \mu + \sigma_r\, r$.
-        \item Trained normally, then \textbf{fine-tuned with a reward}: the reward's gradient is back-propagated through the sampler, as in DRaFT (Clark et al., ICLR 2024, arXiv:2309.17400).
-        \item Every reward is a proper ensemble score, so it rewards both accuracy and the right spread.
+      \textbf{Flow-matching rewards}
+      \begin{itemize}\footnotesize\setlength{\itemsep}{0pt}
+        \item none (control)
+        \item none + quantile mapping (after training)
+        \item pixel CRPS
+        \item threshold-weighted pixel CRPS
+        \item spectral
+        \item FSS
+        \item Minkowski: area only
+        \item Minkowski: all three functionals
       \end{itemize}
     \end{column}
   \end{columns}
-  \slidenote{``Control'' = the same fine-tuning with the reward switched off, so any difference is the reward's.}
+  \vspace{0.1em}
+  {\small \textbf{Weighting rule}, the same for all: the auxiliary gradient matches the main loss's gradient at the start. A loss that games its objective is retried at $1/3$ and $1/10$ of that weight.}\par\vspace{0.2em}
+  {\footnotesize \textbf{Gamed} = lowers its own objective with unrealistic fields. Rewards: the guard stops the run (peak ratio or streaks above $1.3\times$ the untouched model) --- FSS at all three weights in both arms; area only at all three with extremes withheld, but it passes at $1/3$ with all data. U-Net spectral loss: a centre spike, seen in the images at every weight.}
 \end{frame}
 
 \begin{frame}{The stress test: extremes withheld}
@@ -215,43 +254,8 @@
   \question{for the paper, should we add a set made only of patches above 50\,mm/h, fully out of distribution for the model trained without them, with every score computed there? Today only exceedance ratio and hit rate are restricted to those 187 patches; false alarms, FSS and tail CRPS use all 1{,}024.}
 \end{frame}
 
-\begin{frame}{The rivals, and a fair trial for each}
-  \begin{columns}[T]
-    \begin{column}{0.48\textwidth}
-      \textbf{U-Net auxiliary losses}
-      \begin{itemize}\footnotesize\setlength{\itemsep}{0pt}
-        \item MSE alone
-        \item MSE + quantile mapping (after training)
-        \item weighted MSE
-        \item quantile loss
-        \item spectral loss
-        \item FSS loss
-        \item Minkowski: area only
-        \item Minkowski: all three functionals
-        \item tail calibration (published baseline)
-      \end{itemize}
-    \end{column}
-    \begin{column}{0.48\textwidth}
-      \textbf{Flow-matching rewards}
-      \begin{itemize}\footnotesize\setlength{\itemsep}{0pt}
-        \item none (control)
-        \item none + quantile mapping (after training)
-        \item pixel CRPS
-        \item threshold-weighted pixel CRPS
-        \item spectral
-        \item FSS
-        \item Minkowski: area only
-        \item Minkowski: all three functionals
-      \end{itemize}
-    \end{column}
-  \end{columns}
-  \vspace{0.1em}
-  {\small \textbf{Weighting rule}, the same for all: the auxiliary gradient matches the main loss's gradient at the start. A loss that games its objective is retried at $1/3$ and $1/10$ of that weight.}\par\vspace{0.2em}
-  {\footnotesize \textbf{Gamed} = lowers its own objective with unrealistic fields. Rewards: the guard stops the run (peak ratio or streaks above $1.3\times$ the untouched model) --- FSS at all three weights in both arms; area only at all three with extremes withheld, but it passes at $1/3$ with all data. U-Net spectral loss: a centre spike, seen in the images at every weight.}
-\end{frame}
-
 % ---------------------------------------------------------------------------
-\section{Metrics}
+\section{How we score}
 
 \begin{frame}{Metrics: notation}
   \begin{itemize}
@@ -470,9 +474,8 @@
   \end{itemize}
 \end{frame}
 
-
 % ---------------------------------------------------------------------------
-\section{Results}
+\section{Results: both models at a glance}
 
 \begin{frame}{Both sets side by side: random set (bulk and calibration)}
   \centering\scriptsize
@@ -496,6 +499,7 @@
     FM, pixel CRPS reward & 1 & 0.0546 $\rightarrow$ 0.0561 & 0.0320 $\rightarrow$ 0.0320 & 0.42 $\rightarrow$ 0.28 & 0.27 $\rightarrow$ 0.12 \\
     FM, FSS reward (gamed) & 1 & 0.0576 $\rightarrow$ 0.0561 & 0.0323 $\rightarrow$ 0.0321 & 4.89 $\rightarrow$ 3.15 & 1.53 $\rightarrow$ 0.76 \\
     FM, area-only reward (gamed) & 1 & 0.0585 $\rightarrow$ 0.0577 & 0.0323 $\rightarrow$ 0.0319 & 1.24 $\rightarrow$ 1.10 & 0.76 $\rightarrow$ 0.48 \\
+    FM, area-only reward, 1/3 weight & 1 & 0.0552 $\rightarrow$ -- & 0.0323 $\rightarrow$ -- & 0.74 $\rightarrow$ -- & 0.46 $\rightarrow$ -- \\
     FM, spectral reward & 1 & 0.0541 $\rightarrow$ 0.0556 & 0.0322 $\rightarrow$ 0.0321 & 0.44 $\rightarrow$ 0.24 & 0.26 $\rightarrow$ 0.11 \\
     FM, Minkowski reward & 3 & 0.0577 $\rightarrow$ 0.0566 & 0.0322 $\rightarrow$ 0.0323 & 1.43 $\rightarrow$ \textbf{0.99} & 0.78 $\rightarrow$ 0.40 \\
     FM, threshold-weighted CRPS & 1 / 2 & 0.0582 $\rightarrow$ 0.0588 & 0.0315 $\rightarrow$ \textbf{0.0315} & 1.34 $\rightarrow$ 0.83 & 0.74 $\rightarrow$ \textbf{0.46} \\
@@ -532,6 +536,7 @@
     FM, pixel CRPS & 0.229 $\rightarrow$ 0.173 & 0.23 $\rightarrow$ 0.15 & 0.23 $\rightarrow$ 0.22 & 0.40 $\rightarrow$ 0.38 & 16.5 $\rightarrow$ 16.6 & 76\% \\
     FM, FSS (gamed) & 0.607 $\rightarrow$ 0.335 & 0.58 $\rightarrow$ 0.42 & 0.63 $\rightarrow$ 0.62 & 0.52 $\rightarrow$ 0.44 & 16.4 $\rightarrow$ 16.4 & 55\% \\
     FM, area only (gamed) & 0.501 $\rightarrow$ 0.364 & 0.41 $\rightarrow$ 0.35 & 0.47 $\rightarrow$ 0.45 & 0.54 $\rightarrow$ 0.49 & 16.3 $\rightarrow$ 16.4 & 73\% \\
+    FM, area only, 1/3 weight & 0.316 $\rightarrow$ -- & 0.30 $\rightarrow$ -- & 0.35 $\rightarrow$ -- & 0.45 $\rightarrow$ -- & 16.5 $\rightarrow$ -- & -- \\
     FM, spectral reward & 0.214 $\rightarrow$ 0.159 & 0.21 $\rightarrow$ 0.14 & 0.22 $\rightarrow$ 0.21 & 0.41 $\rightarrow$ 0.35 & 16.6 $\rightarrow$ 16.7 & 74\% \\
     FM, Minkowski & 0.479 $\rightarrow$ 0.303 & 0.47 $\rightarrow$ 0.32 & 0.47 $\rightarrow$ 0.44 & 0.51 $\rightarrow$ 0.46 & 16.3 $\rightarrow$ 16.4 & 63\% \\
     FM, threshold-weighted CRPS & 0.479 $\rightarrow$ 0.366 & 0.45 $\rightarrow$ \textbf{0.33} & 0.43 $\rightarrow$ 0.39 & 0.52 $\rightarrow$ 0.48 & 16.3 $\rightarrow$ \textbf{16.3} & \textbf{76\%} \\
@@ -545,6 +550,9 @@
     \item The generative rewards keep less in relative terms, but more in absolute terms.
   \end{itemize}
 \end{frame}
+
+% ---------------------------------------------------------------------------
+\section{Results: deterministic U-Net}
 
 \begin{frame}{Deterministic U-Net: the area functional keeps the tail}
   \centering
@@ -563,6 +571,35 @@
   \end{itemize}
 \end{frame}
 
+\begin{frame}{Published baseline: tail calibration of the U-Net}
+  \textbf{Method} (Chang \& Sapsis 2026): add a penalty pulling the distribution of predicted patch maxima towards a reference distribution of maxima.
+  \begin{itemize}\small
+    \item With extremes withheld the reference must be extrapolated: a generalised Pareto tail with shape $\xi$ capped at 0.1 / 0.2 / 0.3. $\xi = 0.2$ comes from independent Swiss gauge data.
+  \end{itemize}
+  \centering\small
+  \begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{lcccc}
+    \toprule
+    U-Net, extremes withheld (whole val.\ set) & exceedance & hit rate & FSS & MAE \\
+    \midrule
+    MSE (3 seeds) & 0.048--0.072 & 0.01--0.02 & 0.21--0.28 & 0.0439--0.0445 \\
+    Minkowski & 0.165 & 0.29 & 0.39 & 0.0465 \\
+    tail calibration, $\xi=0.2$ & 0.195 & 0.36 & 0.27 & 0.0441 \\
+    tail calibration, $\xi=0.3$ & 0.454 & 0.45 & 0.50 & 0.0442 \\
+    tail calibration, oracle reference & 0.294 & 0.46 & 0.32 & 0.0441 \\
+    \bottomrule
+  \end{tabular}
+\end{adjustbox}
+  \begin{itemize}\small
+    \item At $\xi=0.2$: as much tail as Minkowski at no MAE cost, but worse placement.
+    \item $\xi = 0.3$ looks best and must not be chosen on these numbers: picking $\xi$ by validation tunes on the withheld extremes.
+    \item Oracle reference (sees the withheld extremes): more tail (0.29) but a much worse tail CRPS (27.1 against 21.9 here). Even the true tail, imposed this way, costs tail CRPS.
+  \end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\section{Results: generative flow matching}
+
 \begin{frame}{Generative flow matching: two rewards double the extreme rain}
   \centering\small
   \begin{adjustbox}{max width=\textwidth}
@@ -575,6 +612,7 @@
     spectral & 1 & 0.21 $\rightarrow$ 0.16 & 0.22 $\rightarrow$ 0.21 & 16.7 & $-2.1\%$ \\
     FSS (gamed) & 1 & 0.61 $\rightarrow$ 0.34 & 0.63 $\rightarrow$ 0.62 & 16.43 & $+4.2\%$ \\
     area only (gamed) & 1 & 0.50 $\rightarrow$ 0.36 & 0.47 $\rightarrow$ 0.45 & 16.36 & $+5.8\%$ \\
+    area only, 1/3 weight & 1 & 0.32 $\rightarrow$ -- & 0.35 $\rightarrow$ -- & -- & $+0.3\%$ \\
     threshold-weighted CRPS & 1 / 2 & 0.48 $\rightarrow$ 0.37 & 0.43 $\rightarrow$ 0.39 & 16.34 & $+5.2\%$ \\
     Minkowski & 3 & 0.48 $\rightarrow$ 0.30 & 0.47 $\rightarrow$ 0.44 & 16.41 & $+4.3\%$ \\
     \bottomrule
@@ -585,6 +623,7 @@
     \item Minkowski reward: 0.13 $\rightarrow$ 0.30 with extremes withheld, no seed overlaps the control.
     \item False alarms roughly triple (16\% $\rightarrow$ 44\%). Tail CRPS still improves, by about 2\%.
     \item Threshold-weighted pixel CRPS matches or beats it with fewer false alarms (third seed stopped on the peak guard).
+    \item Area only: gamed at the reference weight. At 1/3 of it (all data) it stays within its guards but adds a third as much as the full reward, with no tail-CRPS gain (16.5, the control's): perimeter and connectivity carry the effect.
   \end{itemize}
 \end{frame}
 
@@ -599,6 +638,35 @@
   \includegraphics[width=0.92\textwidth]{fig_tradeoff.png}
   \slidenote{Every reward that adds extreme rain moves up and to the right. Quantile mapping after the fact sits above and to the left of both rewards.}
 \end{frame}
+
+\begin{frame}{Quantile mapping the generative model}
+  \textbf{After the fact, no retraining}: map each member's intensities onto the observed distribution of the training data.
+  \vspace{0.4em}
+  \begin{itemize}
+    \item Extremes withheld: exceedance 0.48, against 0.30--0.37 for the rewards.
+    \item Fewer false alarms (0.28 against 0.39--0.44) and the best placement of any generative row (FSS 0.56).
+    \item Loses on tail CRPS (16.7, the control's level, against 16.3--16.4) and hit rate (0.26 against 0.32--0.33).
+    \item On the random set it still makes too few extreme hours (0.53), where the Minkowski reward gets 0.99.
+  \end{itemize}
+  \vspace{0.4em}
+  \textbf{The strongest evidence so far that the rewards act mainly as recalibration.}
+\end{frame}
+
+\begin{frame}{The pixel reward: the threshold weights do the work}
+  Same scoring rule (ensemble CRPS per pixel), with and without threshold weights $\propto 1/P(\text{rain} \ge \text{threshold})$, at the same gradient size:
+  \begin{itemize}
+    \item unweighted: validation reward flat for 10 epochs, exceedance 0.17 vs 0.13 (control);
+    \item weighted: exceedance 0.35--0.38 vs 0.13.
+  \end{itemize}
+  Same mechanism that limits Minkowski: almost all pixels are light, so an unweighted score spends its gradient where the model is already good.
+  \vspace{0.4em}
+
+  \textbf{Literature}: weighted-CRPS training exists, but only for single-station wind (Wessel et al.\ 2025, two papers; Hakvoort et al.\ 2025). The score is proper (Allen, Ginsbourger \& Ziegel 2022). We found \textbf{no spatial generative precipitation model} trained this way.
+  \slidenote{Not excluded: the unweighted reward's weight may have been too small. A run at 10$\times$ would tell.}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\section{What the fields look like}
 
 \begin{frame}{What the fields look like (extremes withheld)}
   \centering
@@ -664,59 +732,8 @@
   \slidenote{Random set, seed 42, model / observed power. Solid: all data; dashed: extremes withheld.}
 \end{frame}
 
-\begin{frame}{Quantile mapping the generative model}
-  \textbf{After the fact, no retraining}: map each member's intensities onto the observed distribution of the training data.
-  \vspace{0.4em}
-  \begin{itemize}
-    \item Extremes withheld: exceedance 0.48, against 0.30--0.37 for the rewards.
-    \item Fewer false alarms (0.28 against 0.39--0.44) and the best placement of any generative row (FSS 0.56).
-    \item Loses on tail CRPS (16.7, the control's level, against 16.3--16.4) and hit rate (0.26 against 0.32--0.33).
-    \item On the random set it still makes too few extreme hours (0.53), where the Minkowski reward gets 0.99.
-  \end{itemize}
-  \vspace{0.4em}
-  \textbf{The strongest evidence so far that the rewards act mainly as recalibration.}
-\end{frame}
-
-\begin{frame}{Published baseline: tail calibration of the U-Net}
-  \textbf{Method} (Chang \& Sapsis 2026): add a penalty pulling the distribution of predicted patch maxima towards a reference distribution of maxima.
-  \begin{itemize}\small
-    \item With extremes withheld the reference must be extrapolated: a generalised Pareto tail with shape $\xi$ capped at 0.1 / 0.2 / 0.3. $\xi = 0.2$ comes from independent Swiss gauge data.
-  \end{itemize}
-  \centering\small
-  \begin{adjustbox}{max width=\textwidth}
-\begin{tabular}{lcccc}
-    \toprule
-    U-Net, extremes withheld (whole val.\ set) & exceedance & hit rate & FSS & MAE \\
-    \midrule
-    MSE (3 seeds) & 0.048--0.072 & 0.01--0.02 & 0.21--0.28 & 0.0439--0.0445 \\
-    Minkowski & 0.165 & 0.29 & 0.39 & 0.0465 \\
-    tail calibration, $\xi=0.2$ & 0.195 & 0.36 & 0.27 & 0.0441 \\
-    tail calibration, $\xi=0.3$ & 0.454 & 0.45 & 0.50 & 0.0442 \\
-    \bottomrule
-  \end{tabular}
-\end{adjustbox}
-  \begin{itemize}\small
-    \item At $\xi=0.2$: as much tail as Minkowski at no MAE cost, but worse placement.
-    \item $\xi = 0.3$ looks best and must not be chosen on these numbers: picking $\xi$ by validation tunes on the withheld extremes.
-    \item Oracle reference (sees the withheld extremes): more tail (0.29) but a worse tail CRPS (24.4 against 19.9).
-  \end{itemize}
-\end{frame}
-
-\begin{frame}{The pixel reward: the threshold weights do the work}
-  Same scoring rule (ensemble CRPS per pixel), with and without threshold weights $\propto 1/P(\text{rain} \ge \text{threshold})$, at the same gradient size:
-  \begin{itemize}
-    \item unweighted: validation reward flat for 10 epochs, exceedance 0.17 vs 0.13 (control);
-    \item weighted: exceedance 0.35--0.38 vs 0.13.
-  \end{itemize}
-  Same mechanism that limits Minkowski: almost all pixels are light, so an unweighted score spends its gradient where the model is already good.
-  \vspace{0.4em}
-
-  \textbf{Literature}: weighted-CRPS training exists, but only for single-station wind (Wessel et al.\ 2025, two papers; Hakvoort et al.\ 2025). The score is proper (Allen, Ginsbourger \& Ziegel 2022). We found \textbf{no spatial generative precipitation model} trained this way.
-  \slidenote{Not excluded: the unweighted reward's weight may have been too small. A run at 10$\times$ would tell.}
-\end{frame}
-
 % ---------------------------------------------------------------------------
-\section{Why, and how much}
+\section{Why it works, and how much}
 
 \begin{frame}{Why plain training loses the tail}
   \begin{itemize}
@@ -856,27 +873,28 @@
   \end{itemize}
 \end{frame}
 
-\begin{frame}{The rewards work by calibrating the ensemble (random set)}
+\begin{frame}{Random sample: rewards calibrate; Minkowski also keeps the mass}
   \centering\small
   \begin{adjustbox}{max width=\textwidth}
-\begin{tabular}{lcccc}
+\begin{tabular}{lccccc}
     \toprule
-    flow matching (all data / withheld) & extreme-hour freq. & extreme-pixel vol. & error / spread & obs.\ above all members \\
+    flow matching (all data / withheld) & extreme-hour freq. & extreme-pixel vol. & mass share above 50\,mm/h & error / spread & obs.\ above all members \\
     \midrule
-    calibrated & 1 / 1 & 1 / 1 & 1 / 1 & 6\% / 6\% \\
-    no reward & 0.47 / 0.17 & 0.29 / 0.07 & 1.29 / 1.37 & 13\% / 14\% \\
-    Minkowski reward & 1.43 / 0.99 & 0.78 / 0.40 & 0.93 / 0.95 & 5\% / 5\% \\
-    threshold-weighted & 1.34 / 0.83 & 0.74 / 0.46 & 0.96 / 1.21 & 5\% / 7\% \\
+    calibrated & 1 / 1 & 1 / 1 & 1 / 1 & 1 / 1 & 6\% / 6\% \\
+    no reward & 0.47 / 0.17 & 0.29 / 0.07 & 0.21 / 0.06 & 1.29 / 1.37 & 13\% / 14\% \\
+    no reward + quantile mapping & 1.14 / 0.53 & 1.01 / 0.39 & 0.75 / 0.24 & 1.04 / 1.11 & 6\% / 8\% \\
+    threshold-weighted CRPS & 1.34 / 0.83 & 0.74 / 0.46 & 0.77 / 0.26 & 0.96 / 1.21 & 5\% / 7\% \\
+    Minkowski reward & 1.43 / \textbf{0.99} & 0.78 / 0.40 & 0.77 / \textbf{0.57} & 0.93 / \textbf{0.95} & 5\% / \textbf{5\%} \\
     \bottomrule
   \end{tabular}
 \end{adjustbox}
-  \vspace{0.6em}
+  \par\raggedright\vspace{0.4em}
   \begin{itemize}\small
-    \item The control is too dry in its extremes and too confident.
-    \item The rewards fix the frequency and the spread. With all data they overshoot (1.3--1.4$\times$): the false alarms.
-    \item They do not add discrimination (ROC area unchanged): recalibration, not skill.
-    \item What is left: core size. Extreme-pixel volume 0.40--0.46$\times$ with extremes withheld.
+    \item The control is too dry in its extremes and too confident. Quantile mapping and both rewards fix that with all data; with all data the rewards overshoot (1.3--1.4$\times$), the false alarms.
+    \item None adds discrimination (ROC area unchanged), so this is calibration, not skill.
+    \item The extreme pixels every model makes are as intense as observed (mean intensity above 50\,mm/h: 0.87--0.97 of observed). What differs is how much rain sits above 50\,mm/h: with extremes withheld the Minkowski reward keeps 0.57 of it, quantile mapping 0.24.
   \end{itemize}
+  \slidenote{Mass share and the quantile-mapping row: seed 42; other rows: mean of the seeds. Only 38 random patches exceed 50\,mm/h.}
 \end{frame}
 
 \begin{frame}{Rank histograms of the patch peak (random set)}
@@ -897,6 +915,7 @@
     Generative rewards add extreme rain & 0.13 $\rightarrow$ 0.30, no seed overlap & strong (at 16 steps) \\
     \ldots\ a net gain, not just a trade & tail CRPS $-1.9\%$ and $-2.4\%$ & real but small \\
     \ldots\ and they add discrimination & ROC area unchanged & not supported \\
+    The Minkowski reward keeps rain mass above 50\,mm/h that recalibration does not & mass share 0.57 vs 0.24 (quantile mapping), extremes withheld & suggestive (1 seed, 38 patches) \\
     \bottomrule
   \end{tabular}
 \end{adjustbox}
@@ -906,7 +925,7 @@
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\section{Is it the setup?}
+\section{Is the under-production a setup problem?}
 
 \begin{frame}{Is the under-production a setup problem?}
   \textbf{Expected part}: the flow-matching loss is a squared error averaged over all pixels, so rare intense pixels carry little weight.
@@ -936,63 +955,6 @@
 % ---------------------------------------------------------------------------
 \section{Wrap-up}
 
-\begin{frame}{Arrived overnight (1/2): area-only reward, tail-calibration oracle}
-  \textbf{Area-only reward at 1/3 of its weight} (all data, one seed): no gaming for 10 epochs (peak ratio 1.00).
-  \vspace{0.3em}
-
-  \centering\small
-  \begin{tabular}{lccccc}
-    \toprule
-    flow matching, all data, extremes set & exceedance & hit rate & false alarms & FSS & tail CRPS \\
-    \midrule
-    no reward (control) & 0.24 & 0.24 & 0.25 & 0.42 & 16.5 \\
-    area only, 1/3 weight & 0.32 & 0.30 & 0.35 & 0.45 & 16.5 \\
-    Minkowski, all three & \textbf{0.48} & \textbf{0.47} & 0.47 & \textbf{0.51} & \textbf{16.3} \\
-    \bottomrule
-  \end{tabular}
-  \par\raggedright\vspace{0.4em}
-  \begin{itemize}\small
-    \item Without gaming, the area term alone adds a third more extreme rain, more false alarms and no tail-CRPS gain. Perimeter and connectivity seem to be what makes the full reward work (inference).
-  \end{itemize}
-  \vspace{0.4em}
-  \textbf{Tail calibration, oracle reference} (whole validation set, extremes withheld):
-  \begin{itemize}\small
-    \item exceedance 0.29 vs 0.20 for $\xi = 0.2$, hit rate 0.46 vs 0.36, MAE unchanged;
-    \item tail CRPS much worse: 27.1 vs 21.9. Even the true tail, imposed this way, costs tail CRPS.
-  \end{itemize}
-\end{frame}
-
-\begin{frame}{Arrived overnight (2/2): intensity and mass above 50\,mm/h}
-  \small
-  $m(t)$: mean intensity of the pixels above $t$, where the model has any. $c(t)$: share of the rain mass above $t$. Both model / observed, random set, $t = 50$\,mm/h.
-  \vspace{0.3em}
-
-  \centering
-  \begin{adjustbox}{max width=0.85\textwidth}
-  \begin{tabular}{lcc}
-    \toprule
-    model (all data $\rightarrow$ extremes withheld) & intensity above $t$, $m$ & mass share above $t$, $c$ \\
-    \midrule
-    U-Net, MSE & 0.85 $\rightarrow$ 0.82 & 0.03 $\rightarrow$ 0.00 \\
-    U-Net, MSE + quantile mapping & 0.90 $\rightarrow$ 0.86 & 0.42 $\rightarrow$ 0.12 \\
-    U-Net, Minkowski & 0.86 $\rightarrow$ 0.92 & 0.07 $\rightarrow$ 0.17 \\
-    U-Net, tail calibration ($\xi=0.2$) & -- $\rightarrow$ 0.94 & -- $\rightarrow$ \textbf{0.52} \\
-    \midrule
-    FM, no reward & 0.93 $\rightarrow$ 0.87 & 0.21 $\rightarrow$ 0.06 \\
-    FM, no reward + quantile mapping & 0.93 $\rightarrow$ 0.89 & 0.75 $\rightarrow$ 0.24 \\
-    FM, threshold-weighted CRPS & 0.96 $\rightarrow$ 0.90 & 0.77 $\rightarrow$ 0.26 \\
-    FM, Minkowski reward & 0.97 $\rightarrow$ 0.92 & 0.77 $\rightarrow$ \textbf{0.57} \\
-    \bottomrule
-  \end{tabular}
-  \end{adjustbox}
-  \par\raggedright\vspace{0.3em}
-  \begin{itemize}\small
-    \item Where models make extreme pixels, they are about as intense as observed ($m \approx 0.8$--$1.0$ everywhere): too few or too small cores, not weak ones.
-    \item With extremes withheld, the Minkowski reward keeps $2.4\times$ the mass above 50\,mm/h of quantile mapping. On this measure the reward does more than recalibrate.
-  \end{itemize}
-  \slidenote{One seed per row; only 38 random patches exceed 50\,mm/h, so the shares are noisy.}
-\end{frame}
-
 \begin{frame}{How much room is left?}
   \begin{itemize}
     \item \textbf{Amount: large and reachable.} The number of extreme hours is now right; their size is not (volume 0.40--0.46$\times$ with extremes withheld). Needs larger, more intense cores, not better placement.
@@ -1002,7 +964,6 @@
 \end{frame}
 
 \begin{frame}{Caveats}
-  \textbf{Caveats}
   \begin{itemize}
     \item Validation only; test set untouched.
     \item Most rival rows have one seed: differences smaller than the control's seed spread (0.21--0.29) are not results.
@@ -1018,7 +979,7 @@
     \item \textbf{Seeds}: seeds 43 and 44 for every single-seed row (area only, FSS, spectral, pixel rewards, quantile mapping).
     \item \textbf{Coupled reward}: threshold-weighted CRPS + Minkowski at half weight each, extremes withheld, judged on ROC area and tail CRPS.
     \item \textbf{Two more rewards}: tail calibration on flow matching ($\xi=0.2$, extremes withheld); pixel CRPS at $10\times$ its weight (weights or weight size?).
-    \item \textbf{Diagnostics}: the two statistics no loss enforces (Thursday); the same scores on training patches (underfitting or generalisation?); peak-location spread against error.
+    \item \textbf{Diagnostics}: the same scores on training patches (underfitting or generalisation?); peak-location spread against error.
     \item \textbf{Model}: residual with a per-pixel, input-dependent scale (with a floor) on real data; test the gradient-share and reach hypothesis across losses before training them.
   \end{itemize}
 \end{frame}
@@ -1048,7 +1009,6 @@
   \end{enumerate}
 \end{frame}
 
-% ---------------------------------------------------------------------------
 \appendix
 \section{Backup}
 
