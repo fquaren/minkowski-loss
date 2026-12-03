@@ -18,6 +18,7 @@ A = ("full", "cut")
 ROWS = [
     ("U-Net, MSE", {a: [f"mse_s{s}_{a}" for s in S3] for a in A}),
     ("U-Net, MSE + quantile mapping", {a: [f"mse_qm_s42_{a}"] for a in A}),
+    ("U-Net, quantile loss", {a: [f"quantile_s42_{a}"] for a in A}),
     ("U-Net, FSS loss", {a: [f"fss_s42_{a}"] for a in A}),
     ("U-Net, Minkowski area only", {a: [f"area_s42_{a}"] for a in A}),
     ("U-Net, Minkowski", {a: [f"mink_s{s}_{a}" for s in S3] for a in A}),
