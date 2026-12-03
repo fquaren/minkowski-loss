@@ -28,14 +28,16 @@
 \end{frame}
 
 \begin{frame}{In short}
+  \small
   \begin{enumerate}
     \item When extreme rain is withheld from training, the Minkowski structural loss and its area term keep their share of the tail. MSE-type losses lose most of theirs.
     \item In the generative model, the Minkowski reward more than doubles the extreme rain, but triples false alarms.
     \item A threshold-weighted pixel CRPS reward does as well or better, with fewer false alarms. Its effect comes from the threshold weights.
     \item A published tail-calibration method matches the structural loss in the deterministic model, but depends on an assumed tail shape.
     \item Two cheap checks shrink the rewards' advantage: a finer sampler (64 steps instead of 16), and quantile mapping after the fact.
+    \item The extreme pixels models make are as intense as observed; what is missing is rain mass above 50\,mm/h. With extremes withheld the Minkowski reward keeps 57\% of the observed share, quantile mapping 24\%: here it does more than recalibrate.
   \end{enumerate}
-  \vspace{0.6em}
+  \vspace{0.3em}
   \textbf{Fair summary:} fine-tuning corrects the generative model's under-production of extreme rain. It is a real but mostly calibration gain, and it does not yet make the model better at knowing \emph{when and where} extremes happen.
 \end{frame}
 
