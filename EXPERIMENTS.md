@@ -1570,6 +1570,14 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
       log-Hann space and fall away only in mm/h, the loss/metric mismatch explains the plot; if they are low in both,
       the loss is simply weak or gamed. 2-batch smoke (U-Net spectral cut): log-Hann ratio ~0.2 at small scales vs
       0.03-0.07 in mm/h (too few patches to read).
+      **Result (2026-12-03 08:10; queue done 00:47; `notes/results_2026-12-03/make_spectra_loghann.py` ->
+      `fig_spectra_loghann.png`).** Mean model/observed power, < 8 km | 10-30 km, all data (withheld similar):
+      U-Net MSE mm/h 0.04 | 0.09, log-Hann 0.008 | 0.06; U-Net spectral mm/h 0.71 | 0.14, log-Hann 0.33 | 0.25;
+      U-Net Minkowski mm/h 0.27 | 0.14, log-Hann 0.28 | 0.09; FM control log-Hann 0.52 | 0.52, FM spectral 0.51 | 0.52,
+      FM Minkowski 0.63 | 0.60 (mm/h 0.81 | 0.60). Reading: in its own space the U-Net spectral loss is the best U-Net
+      at 10-30 km (2.8x Minkowski), a gain the mm/h plot hides (there it ties with Minkowski), so the space mismatch is
+      real; but it reaches only 0.25 even in its own space, and its mm/h ~1 below 6 km is the spike. The FM spectral
+      reward equals the control in both spaces: inactive at parity, not a space effect.
       Toy and data checks behind the doc's "mathematical case" section: `toy_double_penalty.py`, `euler_check.py`
       (chi(u) >= 1 exactly when the observed patch max >= u, on all 5,120 val patches, 5-79 mm/h; E[chi] / P(max >= u)
       ~2 at 50-79 mm/h).
