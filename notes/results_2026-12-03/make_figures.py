@@ -97,7 +97,7 @@ def fig_withheld():
                       fontsize=8.5, color=MUTED)
         style(ax)
     legend(fig, [plt.Line2D([], [], marker="o", ls="", mfc="white", mec=MUTED, mew=1.8, ms=8,
-                            label="gamed at every weight (shown at the reference weight)")])
+                            label="gamed: stopped by the guard (shown at the reference weight)")])
     fig.suptitle("How much of the observed extreme rain each model reproduces, and what is left when extremes are "
                  "withheld from training", x=0.01, ha="left", fontsize=11, color=INK)
     fig.tight_layout(rect=(0, 0.07, 1, 0.94))

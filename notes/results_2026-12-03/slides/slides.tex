@@ -219,7 +219,7 @@
   \begin{columns}[T]
     \begin{column}{0.48\textwidth}
       \textbf{U-Net auxiliary losses}
-      \begin{itemize}\small
+      \begin{itemize}\footnotesize\setlength{\itemsep}{0pt}
         \item MSE alone
         \item MSE + quantile mapping (after training)
         \item weighted MSE
@@ -233,7 +233,7 @@
     \end{column}
     \begin{column}{0.48\textwidth}
       \textbf{Flow-matching rewards}
-      \begin{itemize}\small
+      \begin{itemize}\footnotesize\setlength{\itemsep}{0pt}
         \item none (control)
         \item none + quantile mapping (after training)
         \item pixel CRPS
@@ -245,8 +245,9 @@
       \end{itemize}
     \end{column}
   \end{columns}
-  \vspace{0.4em}
-  {\small \textbf{Weighting rule}, the same for all: the auxiliary gradient matches the main loss's gradient at the start. A loss that games its objective is retried at $1/3$ and $1/10$ of that weight before it is called \emph{gamed}.}
+  \vspace{0.1em}
+  {\small \textbf{Weighting rule}, the same for all: the auxiliary gradient matches the main loss's gradient at the start. A loss that games its objective is retried at $1/3$ and $1/10$ of that weight.}\par\vspace{0.2em}
+  {\footnotesize \textbf{Gamed} = lowers its own objective with unrealistic fields. Rewards: the guard stops the run (peak ratio or streaks above $1.3\times$ the untouched model) --- FSS at all three weights in both arms; area only at all three with extremes withheld, but it passes at $1/3$ with all data. U-Net spectral loss: a centre spike, seen in the images at every weight.}
 \end{frame}
 
 % ---------------------------------------------------------------------------
@@ -548,7 +549,7 @@
 \begin{frame}{Deterministic U-Net: the area functional keeps the tail}
   \centering
   \includegraphics[width=\textwidth]{fig_withheld.png}
-  \slidenote{Blue: all data; orange: extremes withheld. Open circles: gamed at every weight. Log scale, 1 = observed amount.}
+  \slidenote{Blue: all data; orange: extremes withheld. Open circles: stopped by the guard, shown at the reference weight (area only passes at 1/3 weight with all data). Log scale, 1 = observed amount.}
 \end{frame}
 
 \begin{frame}{Deterministic U-Net: how to read it}
@@ -609,6 +610,39 @@
   \centering
   \includegraphics[height=0.66\textheight]{fig_spectra.png}
   \slidenote{Random set, model over observed power. U-Net: every loss is too smooth below about 30\,km; Minkowski, FSS, spectral and tail calibration recover part of the small scales. Flow matching keeps 30--50\% of the small-scale power; the Minkowski and threshold-weighted rewards raise it to 60--80\%; the gamed FSS reward overshoots up to $6\times$ at 4\,km. Quantile mapping inflates the large scales.}
+\end{frame}
+
+\begin{frame}{The plotted spectrum is not what the spectral loss compares}
+  \footnotesize
+  \begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+      \textbf{Plotted spectrum} (evaluation)
+      \[
+        P(k) = \Bigl\langle\, |\mathcal{F}[x](\mathbf k)|^2 \Bigr\rangle_{|\mathbf k| \approx k,\ \text{patches}}
+      \]
+      \begin{itemize}
+        \item rain in \textbf{mm/h}, no window;
+        \item \textbf{power}, averaged over rings of equal $|\mathbf k|$ and over all patches;
+        \item one curve per model, shown as model / observed.
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.5\textwidth}
+      \textbf{Spectral loss} (training, per patch)
+      \[
+        L_{\text{spec}} = \frac{1}{N_k}\sum_{\mathbf k}\Bigl|\,\bigl|\mathcal{F}[h\cdot \tilde x](\mathbf k)\bigr| - \bigl|\mathcal{F}[h\cdot \tilde y](\mathbf k)\bigr|\,\Bigr|
+      \]
+      \begin{itemize}
+        \item $\tilde x = \log(1+x)/c$: \textbf{log space}, intense cores compressed;
+        \item $h$: \textbf{Hann window}, tapering the patch to zero at its edges;
+        \item \textbf{magnitude}, each 2D coefficient, patch by patch (the reward: its energy-score version).
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{0.1em}
+  \textbf{Why the window.} The Fourier transform treats the patch as periodic, so the jump between opposite edges acts like a sharp line and puts power at every wavenumber. Without the window the U-Net lowered the loss by drawing spikes along the patch edges. Tapering both fields to zero at the edges removes that route.
+  
+
+  \textbf{What it did not fix.} With the window the model moved its spike to the patch centre, where the window weight is largest: the loss is gamed either way.
 \end{frame}
 
 \begin{frame}{Why the spectral loss does not look better: it trains in another space}
