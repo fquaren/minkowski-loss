@@ -890,6 +890,63 @@
 % ---------------------------------------------------------------------------
 \section{Wrap-up}
 
+\begin{frame}{Arrived overnight (1/2): area-only reward, tail-calibration oracle}
+  \textbf{Area-only reward at 1/3 of its weight} (all data, one seed): no gaming for 10 epochs (peak ratio 1.00).
+  \vspace{0.3em}
+
+  \centering\small
+  \begin{tabular}{lccccc}
+    \toprule
+    flow matching, all data, extremes set & exceedance & hit rate & false alarms & FSS & tail CRPS \\
+    \midrule
+    no reward (control) & 0.24 & 0.24 & 0.25 & 0.42 & 16.5 \\
+    area only, 1/3 weight & 0.32 & 0.30 & 0.35 & 0.45 & 16.5 \\
+    Minkowski, all three & \textbf{0.48} & \textbf{0.47} & 0.47 & \textbf{0.51} & \textbf{16.3} \\
+    \bottomrule
+  \end{tabular}
+  \par\raggedright\vspace{0.4em}
+  \begin{itemize}\small
+    \item Without gaming, the area term alone adds a third more extreme rain, more false alarms and no tail-CRPS gain. Perimeter and connectivity seem to be what makes the full reward work (inference).
+  \end{itemize}
+  \vspace{0.4em}
+  \textbf{Tail calibration, oracle reference} (whole validation set, extremes withheld):
+  \begin{itemize}\small
+    \item exceedance 0.29 vs 0.20 for $\xi = 0.2$, hit rate 0.46 vs 0.36, MAE unchanged;
+    \item tail CRPS much worse: 27.1 vs 21.9. Even the true tail, imposed this way, costs tail CRPS.
+  \end{itemize}
+\end{frame}
+
+\begin{frame}{Arrived overnight (2/2): intensity and mass above 50\,mm/h}
+  \small
+  $m(t)$: mean intensity of the pixels above $t$, where the model has any. $c(t)$: share of the rain mass above $t$. Both model / observed, random set, $t = 50$\,mm/h.
+  \vspace{0.3em}
+
+  \centering
+  \begin{adjustbox}{max width=0.85\textwidth}
+  \begin{tabular}{lcc}
+    \toprule
+    model (all data $\rightarrow$ extremes withheld) & intensity above $t$, $m$ & mass share above $t$, $c$ \\
+    \midrule
+    U-Net, MSE & 0.85 $\rightarrow$ 0.82 & 0.03 $\rightarrow$ 0.00 \\
+    U-Net, MSE + quantile mapping & 0.90 $\rightarrow$ 0.86 & 0.42 $\rightarrow$ 0.12 \\
+    U-Net, Minkowski & 0.86 $\rightarrow$ 0.92 & 0.07 $\rightarrow$ 0.17 \\
+    U-Net, tail calibration ($\xi=0.2$) & -- $\rightarrow$ 0.94 & -- $\rightarrow$ \textbf{0.52} \\
+    \midrule
+    FM, no reward & 0.93 $\rightarrow$ 0.87 & 0.21 $\rightarrow$ 0.06 \\
+    FM, no reward + quantile mapping & 0.93 $\rightarrow$ 0.89 & 0.75 $\rightarrow$ 0.24 \\
+    FM, threshold-weighted CRPS & 0.96 $\rightarrow$ 0.90 & 0.77 $\rightarrow$ 0.26 \\
+    FM, Minkowski reward & 0.97 $\rightarrow$ 0.92 & 0.77 $\rightarrow$ \textbf{0.57} \\
+    \bottomrule
+  \end{tabular}
+  \end{adjustbox}
+  \par\raggedright\vspace{0.3em}
+  \begin{itemize}\small
+    \item Where models make extreme pixels, they are about as intense as observed ($m \approx 0.8$--$1.0$ everywhere): too few or too small cores, not weak ones.
+    \item With extremes withheld, the Minkowski reward keeps $2.4\times$ the mass above 50\,mm/h of quantile mapping. On this measure the reward does more than recalibrate.
+  \end{itemize}
+  \slidenote{One seed per row; only 38 random patches exceed 50\,mm/h, so the shares are noisy.}
+\end{frame}
+
 \begin{frame}{How much room is left?}
   \begin{itemize}
     \item \textbf{Amount: large and reachable.} The number of extreme hours is now right; their size is not (volume 0.40--0.46$\times$ with extremes withheld). Needs larger, more intense cores, not better placement.
@@ -898,7 +955,7 @@
   \end{itemize}
 \end{frame}
 
-\begin{frame}{Caveats and what is still arriving}
+\begin{frame}{Caveats}
   \textbf{Caveats}
   \begin{itemize}
     \item Validation only; test set untouched.
@@ -906,12 +963,7 @@
     \item The generative comparison uses a 16-step sampler that is not converged.
   \end{itemize}
   \vspace{0.4em}
-  \textbf{Still arriving}
-  \begin{itemize}
-    \item tail-calibration oracle on the whole validation set (tonight);
-    \item area-only reward at 1/3 weight, all data (Thursday);
-    \item two statistics no loss enforces: mean intensity above each threshold, and the share of rain mass above it (Thursday afternoon).
-  \end{itemize}
+  \textbf{Everything scheduled for this meeting has finished.}
 \end{frame}
 
 \begin{frame}{Next steps: this round's open threads}

@@ -1578,6 +1578,12 @@ val_extremes1024 / val_subset4096, field panels looked at before any row is beli
       at 10-30 km (2.8x Minkowski), a gain the mm/h plot hides (there it ties with Minkowski), so the space mismatch is
       real; but it reaches only 0.25 even in its own space, and its mm/h ~1 below 6 km is the spike. The FM spectral
       reward equals the control in both spaces: inactive at parity, not a space effect.
+      **Overnight results (2026-12-03, in the doc and slides 56-57).** areatr_w2.8_full_s42: 10 epochs, no guard
+      abort (peak 1.00, aniso 1.36); valext exc 0.32 / hit 0.30 / FAR 0.35 / FSS 0.45 / twCRPS 16.5 vs control 0.24 /
+      0.24 / 0.25 / 0.42 / 16.5 and minktr 0.48 / 0.47 / 0.47 / 0.51 / 16.3. eta_oracle_cut_s42 whole val set: exc
+      0.294, hit 0.46, twCRPS 27.1 (xi0.2: 0.195, 0.36, 21.9). Two statistics (`scripts/analysis/two_stats.py`, tables
+      in `radar-day-exclusion/eval_results/tables/two_stats_val{ext,sub}.md`): m(50.1, 79) 0.82-1.04 for every row;
+      c(50.1) on valsub, cut arm: minktr 0.57, eta xi0.2 0.52, pixeltwtr 0.26, FM + QM 0.24, control 0.06.
       Toy and data checks behind the doc's "mathematical case" section: `toy_double_penalty.py`, `euler_check.py`
       (chi(u) >= 1 exactly when the observed patch max >= u, on all 5,120 val patches, 5-79 mm/h; E[chi] / P(max >= u)
       ~2 at 50-79 mm/h).
