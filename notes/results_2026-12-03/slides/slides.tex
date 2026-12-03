@@ -599,6 +599,25 @@
   \slidenote{Random set, model over observed power. U-Net: every loss is too smooth below about 30\,km; Minkowski, FSS, spectral and tail calibration recover part of the small scales. Flow matching keeps 30--50\% of the small-scale power; the Minkowski and threshold-weighted rewards raise it to 60--80\%; the gamed FSS reward overshoots up to $6\times$ at 4\,km. Quantile mapping inflates the large scales.}
 \end{frame}
 
+\begin{frame}{Why the spectral loss does not look better: it trains in another space}
+  \begin{columns}[c]
+    \begin{column}{0.56\textwidth}
+      \includegraphics[width=\textwidth]{fig_spectra_loghann.png}
+    \end{column}
+    \begin{column}{0.42\textwidth}
+      \small
+      Top: mm/h. Bottom: $\log(1+\text{rain})$, Hann-windowed, where the spectral loss and reward are trained.
+      \vspace{0.3em}
+      \begin{itemize}
+        \item \textbf{U-Net}: in its own space the spectral loss is the best at 10--30\,km (0.25 of observed, $2.8\times$ Minkowski). In mm/h it only ties with Minkowski (0.14): the log hides weak cores.
+        \item But 0.25 is still far from 1, and its mm/h value near 1 below 6\,km is the centre spike.
+        \item \textbf{Flow matching}: the spectral reward equals the control in both spaces (0.51 vs 0.52): inactive, not a space effect.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \slidenote{Random set, seed 42, model / observed power. Solid: all data; dashed: extremes withheld.}
+\end{frame}
+
 \begin{frame}{Quantile mapping the generative model}
   \textbf{After the fact, no retraining}: map each member's intensities onto the observed distribution of the training data.
   \vspace{0.4em}
