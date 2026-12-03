@@ -19,6 +19,7 @@ ROWS = [
     ("U-Net, MSE", {a: [f"mse_s{s}_{a}" for s in S3] for a in A}),
     ("U-Net, MSE + quantile mapping", {a: [f"mse_qm_s42_{a}"] for a in A}),
     ("U-Net, quantile loss", {a: [f"quantile_s42_{a}"] for a in A}),
+    ("U-Net, weighted MSE", {a: [f"wmse_s42_{a}"] for a in A}),
     ("U-Net, FSS loss", {a: [f"fss_s42_{a}"] for a in A}),
     ("U-Net, Minkowski area only", {a: [f"area_s42_{a}"] for a in A}),
     ("U-Net, Minkowski", {a: [f"mink_s{s}_{a}" for s in S3] for a in A}),
@@ -26,6 +27,9 @@ ROWS = [
     ("U-Net, eta oracle (withheld only)", {"full": [], "cut": ["eta_oracle_s42_cut"]}),
     ("FM, no reward (control)", {a: [f"fm_ctl_s{s}_{a}" for s in S3] for a in A}),
     ("FM, no reward + quantile mapping", {a: [f"fm_clean_qm_{a}"] for a in A}),
+    ("FM, pixel CRPS reward", {a: [f"fm_g3_pixel_{a}_s42"] for a in A}),
+    ("FM, FSS reward (gamed)", {a: [f"fm_g3_fsstr_{a}_s42"] for a in A}),
+    ("FM, area-only reward (gamed)", {a: [f"fm_areatr_{a}_s42"] for a in A}),
     ("FM, Minkowski reward", {a: [f"fm_minktr_{a}_s{s}" for s in S3] for a in A}),
     ("FM, threshold-weighted pixel CRPS", {"full": ["fm_g3_pixeltwtr_full_s42"], "cut": [f"fm_g3_pixeltwtr_cut_s{s}" for s in S3]}),
 ]

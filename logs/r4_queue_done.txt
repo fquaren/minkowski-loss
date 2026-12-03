@@ -35,3 +35,4 @@ eta_xi0.2_cut_s42 UNet_Ana_20261127_122945
 eta_gpd_full_s42 UNet_Ana_20261127_123055
 eta_xi0.1_cut_s42 UNet_Ana_20261129_004303
 eta_xi0.3_cut_s42 UNet_Ana_20261129_101543
+eta_oracle_cut_s42 UNet_Ana_20261130_223431

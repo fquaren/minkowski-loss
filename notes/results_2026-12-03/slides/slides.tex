@@ -481,6 +481,7 @@
     U-Net, MSE & 3 & 0.0435 $\rightarrow$ \textbf{0.0437} & = MAE & 0.04 $\rightarrow$ 0.02 & 0.03 $\rightarrow$ 0.01 \\
     U-Net, MSE + quantile mapping & 1 & 0.0467 $\rightarrow$ 0.0480 & = MAE & 0.39 $\rightarrow$ 0.16 & 0.76 $\rightarrow$ 0.37 \\
     U-Net, quantile loss & 1 & 0.0490 $\rightarrow$ 0.0495 & = MAE & 0.05 $\rightarrow$ 0.03 & 0.02 $\rightarrow$ 0.03 \\
+    U-Net, weighted MSE & 1 & 0.0464 $\rightarrow$ 0.0488 & = MAE & 0.18 $\rightarrow$ 0.03 & 0.12 $\rightarrow$ 0.00 \\
     U-Net, spectral loss (gamed) & 1 & 0.0439 $\rightarrow$ 0.0443 & = MAE & 0.87 $\rightarrow$ 0.42 & 0.14 $\rightarrow$ 0.06 \\
     U-Net, FSS loss & 1 & 0.0453 $\rightarrow$ 0.0455 & = MAE & 1.11 $\rightarrow$ 1.32 & 0.67 $\rightarrow$ \textbf{0.49} \\
     U-Net, Minkowski area only & 1 & 0.0446 $\rightarrow$ 0.0452 & = MAE & 0.32 $\rightarrow$ 0.34 & 0.10 $\rightarrow$ 0.13 \\
@@ -489,6 +490,9 @@
     \midrule
     FM, no reward & 3 & 0.0553 $\rightarrow$ \textbf{0.0550} & 0.0324 $\rightarrow$ 0.0325 & 0.47 $\rightarrow$ 0.17 & 0.29 $\rightarrow$ 0.07 \\
     FM, no reward + quantile mapping & 1 & 0.0564 $\rightarrow$ 0.0563 & 0.0324 $\rightarrow$ 0.0325 & 1.14 $\rightarrow$ 0.53 & 1.01 $\rightarrow$ 0.39 \\
+    FM, pixel CRPS reward & 1 & 0.0546 $\rightarrow$ 0.0561 & 0.0320 $\rightarrow$ 0.0320 & 0.42 $\rightarrow$ 0.28 & 0.27 $\rightarrow$ 0.12 \\
+    FM, FSS reward (gamed) & 1 & 0.0576 $\rightarrow$ 0.0561 & 0.0323 $\rightarrow$ 0.0321 & 4.89 $\rightarrow$ 3.15 & 1.53 $\rightarrow$ 0.76 \\
+    FM, area-only reward (gamed) & 1 & 0.0585 $\rightarrow$ 0.0577 & 0.0323 $\rightarrow$ 0.0319 & 1.24 $\rightarrow$ 1.10 & 0.76 $\rightarrow$ 0.48 \\
     FM, spectral reward & 1 & 0.0541 $\rightarrow$ 0.0556 & 0.0322 $\rightarrow$ 0.0321 & 0.44 $\rightarrow$ 0.24 & 0.26 $\rightarrow$ 0.11 \\
     FM, Minkowski reward & 3 & 0.0577 $\rightarrow$ 0.0566 & 0.0322 $\rightarrow$ 0.0323 & 1.43 $\rightarrow$ \textbf{0.99} & 0.78 $\rightarrow$ 0.40 \\
     FM, threshold-weighted CRPS & 1 / 2 & 0.0582 $\rightarrow$ 0.0588 & 0.0315 $\rightarrow$ \textbf{0.0315} & 1.34 $\rightarrow$ 0.83 & 0.74 $\rightarrow$ \textbf{0.46} \\
@@ -498,7 +502,7 @@
   \par\vspace{0.3em}
   {\tiny Bold: best value with extremes withheld, within each model family, gamed rows excluded; ``to 1'' = closest to 1.}
   \begin{itemize}\small
-    \item The bulk is not the issue: withholding extremes changes MAE by at most 2\% and CRPS by at most 0.3\%.
+    \item The bulk is not the issue: withholding extremes changes MAE by at most 5\% (weighted MSE; most rows under 2\%) and CRPS by at most 1.2\%.
     \item The rewards bring the frequency of extreme hours close to 1 with extremes withheld (0.83--0.99); the control is at 0.17.
   \end{itemize}
 \end{frame}
@@ -510,9 +514,10 @@
     \toprule
     model & exceedance (to 1) & hit rate \up & false alarms \down & FSS \up & tail CRPS \down & kept \up \\
     \midrule
-    U-Net, MSE & 0.026 $\rightarrow$ 0.013 & 0.02 $\rightarrow$ 0.01 & 0.00 $\rightarrow$ 0.00 & 0.05 $\rightarrow$ 0.03 & 17.3 $\rightarrow$ \textbf{17.1} & 49\% \\
+    U-Net, MSE & 0.026 $\rightarrow$ 0.013 & 0.02 $\rightarrow$ 0.01 & 0.00 $\rightarrow$ 0.00 & 0.05 $\rightarrow$ 0.03 & 17.3 $\rightarrow$ 17.1 & 49\% \\
     U-Net, MSE + QM & 1.066 $\rightarrow$ \textbf{0.823} & 0.24 $\rightarrow$ 0.16 & 0.17 $\rightarrow$ \textbf{0.09} & 0.44 $\rightarrow$ 0.48 & 28.4 $\rightarrow$ 24.1 & 77\% \\
     U-Net, quantile loss & 0.085 $\rightarrow$ 0.040 & 0.04 $\rightarrow$ 0.02 & 0.11 $\rightarrow$ 0.25 & 0.21 $\rightarrow$ 0.13 & 17.9 $\rightarrow$ 17.3 & 47\% \\
+    U-Net, weighted MSE & 0.116 $\rightarrow$ 0.008 & 0.08 $\rightarrow$ 0.02 & 0.12 $\rightarrow$ 0.00 & 0.22 $\rightarrow$ 0.02 & 17.1 $\rightarrow$ \textbf{17.0} & 7\% \\
     U-Net, spectral loss (gamed) & 0.058 $\rightarrow$ 0.041 & 0.18 $\rightarrow$ 0.12 & 0.63 $\rightarrow$ 0.52 & 0.08 $\rightarrow$ 0.09 & 23.3 $\rightarrow$ 18.8 & 71\% \\
     U-Net, FSS loss & 0.437 $\rightarrow$ 0.338 & 0.48 $\rightarrow$ \textbf{0.56} & 0.34 $\rightarrow$ 0.42 & 0.60 $\rightarrow$ \textbf{0.55} & 20.9 $\rightarrow$ 20.3 & 77\% \\
     U-Net, area only & 0.165 $\rightarrow$ 0.175 & 0.19 $\rightarrow$ 0.21 & 0.03 $\rightarrow$ 0.07 & 0.41 $\rightarrow$ 0.42 & 17.6 $\rightarrow$ 18.3 & \textbf{106\%} \\
@@ -521,6 +526,9 @@
     \midrule
     FM, no reward & 0.242 $\rightarrow$ 0.129 & 0.24 $\rightarrow$ 0.11 & 0.25 $\rightarrow$ \textbf{0.16} & 0.42 $\rightarrow$ 0.32 & 16.5 $\rightarrow$ 16.7 & 53\% \\
     FM, no reward + QM & 0.905 $\rightarrow$ \textbf{0.482} & 0.47 $\rightarrow$ 0.26 & 0.37 $\rightarrow$ 0.28 & 0.58 $\rightarrow$ \textbf{0.56} & 17.4 $\rightarrow$ 16.7 & 53\% \\
+    FM, pixel CRPS & 0.229 $\rightarrow$ 0.173 & 0.23 $\rightarrow$ 0.15 & 0.23 $\rightarrow$ 0.22 & 0.40 $\rightarrow$ 0.38 & 16.5 $\rightarrow$ 16.6 & 76\% \\
+    FM, FSS (gamed) & 0.607 $\rightarrow$ 0.335 & 0.58 $\rightarrow$ 0.42 & 0.63 $\rightarrow$ 0.62 & 0.52 $\rightarrow$ 0.44 & 16.4 $\rightarrow$ 16.4 & 55\% \\
+    FM, area only (gamed) & 0.501 $\rightarrow$ 0.364 & 0.41 $\rightarrow$ 0.35 & 0.47 $\rightarrow$ 0.45 & 0.54 $\rightarrow$ 0.49 & 16.3 $\rightarrow$ 16.4 & 73\% \\
     FM, spectral reward & 0.214 $\rightarrow$ 0.159 & 0.21 $\rightarrow$ 0.14 & 0.22 $\rightarrow$ 0.21 & 0.41 $\rightarrow$ 0.35 & 16.6 $\rightarrow$ 16.7 & 74\% \\
     FM, Minkowski & 0.479 $\rightarrow$ 0.303 & 0.47 $\rightarrow$ 0.32 & 0.47 $\rightarrow$ 0.44 & 0.51 $\rightarrow$ 0.46 & 16.3 $\rightarrow$ 16.4 & 63\% \\
     FM, threshold-weighted CRPS & 0.479 $\rightarrow$ 0.366 & 0.45 $\rightarrow$ \textbf{0.33} & 0.43 $\rightarrow$ 0.39 & 0.52 $\rightarrow$ 0.48 & 16.3 $\rightarrow$ \textbf{16.3} & \textbf{76\%} \\
